@@ -79,9 +79,16 @@ $tun = Get-ScheduledTask -TaskName 'ai-vps-tun'
 Write-Output ("ai-vps-watchdog state: {0}" -f $dog.State)
 Write-Output ("ai-vps-tun state:      {0}   (Ready = ждёт ручного запуска кнопкой VPN-ON.cmd)" -f $tun.State)
 
-# --- встроенный контрольный тест киллсвитча: поднять TUN -> погасить -> hosts 7/7 ---
+# --- встроенный контрольный тест киллсвитча: поднять TUN -> погасить -> hosts снова заблокирован ---
 Write-Output ''
 Write-Output 'Kill switch self-test...'
+# Ожидаемое число строк guard = 1 маркер + домены из единого источника (не хардкод!)
+$DomainFile = Join-Path $ClientDir 'corporate-domains.txt'
+$expected = 17
+if (Test-Path $DomainFile) {
+    $d = @(Get-Content $DomainFile -ErrorAction SilentlyContinue | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' } | ForEach-Object { $_.Trim() })
+    if ($d.Count -gt 0) { $expected = 1 + $d.Count }
+}
 $socksOk = $false
 try {
     $c = New-Object System.Net.Sockets.TcpClient
@@ -102,9 +109,9 @@ if ($socksOk) {
     foreach ($i in 1..6) {
         Start-Sleep -Seconds 2
         $n = @(Get-Content "$env:SystemRoot\System32\drivers\etc\hosts" -ErrorAction SilentlyContinue | Where-Object { $_ -like '*ai-vps corporate guard*' }).Count
-        if ($n -eq 7) { $testBlock = $true; break }
+        if ($n -eq $expected) { $testBlock = $true; break }
     }
-    Write-Output ("  hosts закрылись (7/7): {0}" -f $testBlock)
+    Write-Output ("  hosts закрылись ({0}/{1}): {2}" -f $expected, $expected, $testBlock)
     if ($testUp -and $testBlock) {
         Write-Output '  KILL SWITCH TEST: PASS' -ForegroundColor Green
         "$(Get-Date -Format o) kill switch test: PASS" | Out-File -FilePath $InstallLog -Append -Encoding utf8

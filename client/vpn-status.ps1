@@ -56,10 +56,17 @@ $up = [bool]($tun -and $tun.Status -eq 'Up')
 if ($up) { Say '  TUN singbox_tun: ПОДНЯТ' } else { Say '  TUN singbox_tun: нет' }
 if (Get-NetTCPConnection -LocalPort 10808 -State Listen) { Say '  socks 10808 (v2rayN): слушает' } else { Say '  socks 10808 (v2rayN): НЕ ОТВЕЧАЕТ' }
 $ie = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
-if ($ie.ProxyEnable -eq 1) { Say ('  системный прокси: вкл (' + $ie.ProxyServer + ')') } else { Say '  системный прокси: выкл' }
+if ($ie.AutoConfigURL) { Say ('  системный прокси: PAC (' + $ie.AutoConfigURL + ')') } elseif ($ie.ProxyEnable -eq 1) { Say ('  системный прокси: вкл (' + $ie.ProxyServer + ')') } else { Say '  системный прокси: выкл' }
 Get-ScheduledTask | Where-Object { $_.TaskName -like 'ai-vps-*' } | ForEach-Object { Say ('  задача ' + $_.TaskName + ': ' + $_.State) }
+# Ожидаемое число строк guard = 1 маркер + домены из единого источника (не хардкод!)
+$DomainFile = 'C:\Users\mestr\Documents\AI\AI VPS\client\corporate-domains.txt'
+$expect = 17
+if (Test-Path $DomainFile) {
+    $d = @(Get-Content $DomainFile | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' } | ForEach-Object { $_.Trim() })
+    if ($d.Count -gt 0) { $expect = 1 + $d.Count }
+}
 $hg = @(Get-Content "$env:SystemRoot\System32\drivers\etc\hosts" | Where-Object { $_ -like '*ai-vps corporate guard*' }).Count
-Say ('  hosts guard: ' + $hg + ' из 7 строк' + $(if ($hg -eq 7) { ' (домены закрыты без VPN - норма)' } elseif ($hg -eq 0) { ' (домены НЕ заблокированы!)' } else { ' (НЕПОЛНАЯ блокировка!)' }))
+Say ('  hosts guard: ' + $hg + ' из ' + $expect + ' строк' + $(if ($hg -eq $expect) { ' (домены закрыты без VPN - норма)' } elseif ($hg -eq 0) { ' (домены НЕ заблокированы!)' } else { ' (НЕПОЛНАЯ блокировка!)' }))
 
 Say ''
 Say 'ВЕРДИКТ:'
