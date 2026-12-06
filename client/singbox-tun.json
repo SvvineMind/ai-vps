@@ -1,0 +1,41 @@
+{
+  "log": { "level": "info", "timestamp": true },
+  "dns": {
+    "servers": [
+      { "type": "https", "tag": "dns-remote", "server": "1.1.1.1", "detour": "proxy" }
+    ],
+    "final": "dns-remote"
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun0",
+      "interface_name": "singbox_tun",
+      "address": ["172.18.0.1/30"],
+      "route_address": ["0.0.0.0/1", "128.0.0.0/1"],
+      "auto_route": true,
+      "strict_route": true,
+      "stack": "system"
+    }
+  ],
+  "outbounds": [
+    { "type": "socks", "tag": "proxy", "server": "127.0.0.1", "server_port": 10808, "version": "5" },
+    { "type": "direct", "tag": "direct" }
+  ],
+  "route": {
+    "default_domain_resolver": "dns-remote",
+    "auto_detect_interface": true,
+    "rules": [
+      { "action": "sniff" },
+      { "protocol": "dns", "action": "hijack-dns" },
+      { "port": [53], "action": "hijack-dns" },
+      { "outbound": "direct", "process_name": ["xray.exe", "sing-box.exe", "ZCode.exe"] },
+      { "outbound": "direct", "domain_suffix": ["zcode.z.ai"] },
+      { "outbound": "direct", "ip_cidr": ["43.109.101.0/24", "163.181.0.0/16", "8.128.0.0/10", "8.6.112.0/24", "123.57.0.0/16", "39.97.0.0/16", "59.110.96.0/24"] },
+      { "outbound": "proxy", "domain_suffix": ["claude.ai", "claude.com", "anthropic.com"] },
+      { "ip_is_private": true, "outbound": "direct" },
+      { "network": ["udp"], "port": [443], "action": "reject" }
+    ],
+    "final": "direct"
+  }
+}

@@ -1,0 +1,21 @@
+# Corporate domains: blocked in hosts without VPN, via VPN during TUN sessions.
+# One domain per line, '#' lines are ignored. Both watchdog-hosts.ps1 and
+# VPN-fix.ps1 read this file at startup. The TUN config (singbox-tun.json)
+# keeps its own suffix rule - claude.ai / claude.com / anthropic.com cover
+# all their subdomains there.
+claude.ai
+www.claude.ai
+a.claude.ai
+assets.claude.ai
+console.claude.ai
+downloads.claude.ai
+preview.claude.ai
+sso.claude.ai
+staging.claude.ai
+status.claude.ai
+claude.com
+www.claude.com
+code.claude.com
+api.anthropic.com
+s-cdn.anthropic.com
+assets-proxy.anthropic.com
