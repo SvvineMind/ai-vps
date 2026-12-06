@@ -55,6 +55,7 @@ $tun = Get-NetAdapter -IncludeHidden | Where-Object { $_.Name -eq 'singbox_tun' 
 $up = [bool]($tun -and $tun.Status -eq 'Up')
 if ($up) { Say '  TUN singbox_tun: ПОДНЯТ' } else { Say '  TUN singbox_tun: нет' }
 if (Get-NetTCPConnection -LocalPort 10808 -State Listen) { Say '  socks 10808 (v2rayN): слушает' } else { Say '  socks 10808 (v2rayN): НЕ ОТВЕЧАЕТ' }
+if (Get-NetTCPConnection -LocalPort 8085 -State Listen) { Say '  PAC-сервер 8085: слушает' } else { SayBad '  PAC-сервер 8085: НЕ ОТВЕЧАЕТ (браузер не получит PAC)' }
 $ie = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
 if ($ie.AutoConfigURL) { Say ('  системный прокси: PAC (' + $ie.AutoConfigURL + ')') } elseif ($ie.ProxyEnable -eq 1) { Say ('  системный прокси: вкл (' + $ie.ProxyServer + ')') } else { Say '  системный прокси: выкл' }
 Get-ScheduledTask | Where-Object { $_.TaskName -like 'ai-vps-*' } | ForEach-Object { Say ('  задача ' + $_.TaskName + ': ' + $_.State) }

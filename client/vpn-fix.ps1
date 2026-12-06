@@ -2,9 +2,9 @@
     VPN-fix.ps1 - АВАРИЙНОЕ ВЫКЛЮЧЕНИЕ схемы "ai-vps".
 
     Что делает (и только это):
-      1. Останавливает и ОТКЛЮЧАЕТ задачи планировщика ai-vps-tun и
-         ai-vps-watchdog - после этого ничего не запустится само,
-         ни при входе в систему, ни после падения.
+      1. Останавливает и ОТКЛЮЧАЕТ задачи планировщика ai-vps-tun,
+         ai-vps-watchdog и ai-vps-pac - после этого ничего не запустится
+         само, ни при входе в систему, ни после падения.
       2. Убивает sing-box (в том числе переименованный) и его циклы перезапуска.
       3. Стирает осиротевшие маршруты TUN-адаптера, если они остались.
       4. Приводит hosts к правилу:
@@ -32,7 +32,7 @@ try { Start-Transcript -Path $Log -Force | Out-Null } catch { }
 Write-Host '== VPN-FIX: аварийное выключение схемы ai-vps ==' -ForegroundColor Cyan
 
 # --- 1. Задачи планировщика ---
-foreach ($name in 'ai-vps-tun', 'ai-vps-watchdog') {
+foreach ($name in 'ai-vps-tun', 'ai-vps-watchdog', 'ai-vps-pac') {
     $t = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
     if ($t) {
         Disable-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue | Out-Null

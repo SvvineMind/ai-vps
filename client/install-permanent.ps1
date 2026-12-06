@@ -1,5 +1,5 @@
 ﻿<#
-    install-permanent.ps1 - регистрирует две задачи постоянной схемы:
+    install-permanent.ps1 - регистрирует три задачи постоянной схемы:
 
       ai-vps-tun       одноразовый запуск sing-box TUN (tun-start.ps1). БЕЗ триггера:
                        стартует ТОЛЬКО вручную кнопкой VPN-ON.cmd (урок 2026-12-06:
@@ -9,6 +9,9 @@
       ai-vps-watchdog  сторож (watchdog-hosts.ps1), при входе в систему: hosts kill
                        switch (без VPN домены заблокированы), стоп TUN при смерти
                        апстрима. Перезапускать TUN сторож права не имеет.
+      ai-vps-pac       локальный HTTP-хостинг PAC-файла (pac-server.ps1), при входе:
+                       Chromium НЕ читает PAC по file:// (грабля №36), поэтому PAC
+                       отдаётся по http://127.0.0.1:8085. Слушает только localhost.
 
     Задачи скрытные, высшие права. Брандмауэр не трогается.
     Выключить навсегда: VPN-FIX.cmd на рабочем столе (отключает обе задачи).
@@ -53,7 +56,15 @@ $settingsDog = New-ScheduledTaskSettingsSet `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
 
-foreach ($name in 'ai-vps-tun', 'ai-vps-watchdog') {
+#RestartCount у pac-сервера как у сторожа: падение powershell не должно молча убить
+#роутинг браузера; сервер - статика (отдаёт один файл), расширять аварию не может,
+#VPN-FIX гасит пару Disable->Stop. Не TUN - правило "никакого self-heal" его не касалось.
+$settingsPac = New-ScheduledTaskSettingsSet `
+    -ExecutionTimeLimit ([TimeSpan]::Zero) `
+    -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
+    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+
+foreach ($name in 'ai-vps-tun', 'ai-vps-watchdog', 'ai-vps-pac') {
     $existing = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
     if ($existing) { Unregister-ScheduledTask -TaskName $name -Confirm:$false }
 }
@@ -70,14 +81,23 @@ $actionDog = New-ScheduledTaskAction -Execute 'powershell.exe' `
 Register-ScheduledTask -TaskName 'ai-vps-watchdog' -Action $actionDog -Trigger $trigger `
     -Settings $settingsDog -Principal $principal -Description 'ai-vps supervisor + hosts kill switch' | Out-Null
 
-Write-Output 'Starting watchdog task (TUN task stays idle - manual start via VPN-ON.cmd)...'
+$actionPac = New-ScheduledTaskAction -Execute 'powershell.exe' `
+    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ClientDir\pac-server.ps1`"" `
+    -WorkingDirectory $ClientDir
+Register-ScheduledTask -TaskName 'ai-vps-pac' -Action $actionPac -Trigger $trigger `
+    -Settings $settingsPac -Principal $principal -Description 'ai-vps local HTTP PAC server (Chromium ignores file:// PAC)' | Out-Null
+
+Write-Output 'Starting watchdog and PAC-server tasks (TUN task stays idle - manual start via VPN-ON.cmd)...'
 Start-ScheduledTask -TaskName 'ai-vps-watchdog'
+Start-ScheduledTask -TaskName 'ai-vps-pac'
 Start-Sleep -Seconds 6
 
 $dog = Get-ScheduledTask -TaskName 'ai-vps-watchdog'
 $tun = Get-ScheduledTask -TaskName 'ai-vps-tun'
+$pac = Get-ScheduledTask -TaskName 'ai-vps-pac'
 Write-Output ("ai-vps-watchdog state: {0}" -f $dog.State)
 Write-Output ("ai-vps-tun state:      {0}   (Ready = ждёт ручного запуска кнопкой VPN-ON.cmd)" -f $tun.State)
+Write-Output ("ai-vps-pac state:      {0}" -f $pac.State)
 
 # --- встроенный контрольный тест киллсвитча: поднять TUN -> погасить -> hosts снова заблокирован ---
 Write-Output ''
