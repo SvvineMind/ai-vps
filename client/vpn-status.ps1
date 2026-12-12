@@ -1,90 +1,113 @@
 ﻿<#
-    vpn-status.ps1 - диагностика одним взглядом (кнопка VPN-STATUS.cmd на рабочем столе).
-    Без прав администратора и без UAC. Проверяет:
-      - есть ли интернет вообще (IP-литерал и по доменному имени);
-      - доступен ли агент ZCode (его API, как его видит ассистент);
-      - что сейчас захватывает трафик (TUN, socks, задачи, hosts).
-    Отчёт сохраняется в %TEMP%\tunsb\status-report.txt - когда ассистент снова
-    оживёт, он прочитает файл сам, можно просто сказать ему "статус".
+    vpn-status.ps1 - состояние схемы одним экраном (кнопка VPN-STATUS, без UAC).
+
+    Показывает: TUN-сессию, v2rayN, канал до VPS (нейтральный ipinfo через socks),
+    PAC, сторож, рабочие домены, рабочий VPN, IPv6, DNS - плюс проверяет интернет
+    вообще и доступность агента ZCode (его API, как его видит ассистент).
+
+    Ничего не включает и не выключает. Отчёт сохраняется в %TEMP%\tunsb\status-report.txt:
+    когда ассистент снова оживёт, он прочитает файл сам - можно просто сказать ему «статус».
 #>
+. (Join-Path $PSScriptRoot 'vpn-common.ps1')
 $ErrorActionPreference = 'SilentlyContinue'
 $Report = Join-Path $env:TEMP 'tunsb\status-report.txt'
 if (-not (Test-Path (Split-Path $Report))) { New-Item -ItemType Directory -Path (Split-Path $Report) -Force | Out-Null }
-$Log = New-Object System.Collections.Generic.List[string]
-function Say { param([string]$t) Write-Host $t; $Log.Add($t) }
-function SayOk { param([string]$t) Write-Host $t -ForegroundColor Green; $Log.Add($t) }
-function SayBad { param([string]$t) Write-Host $t -ForegroundColor Red; $Log.Add($t) }
+$script:VpnReport = New-Object System.Collections.Generic.List[string]
 
 function Test-Tcp {
-    param([string]$hn, [int]$port, [int]$ms = 2500)
+    param([string]$HostName, [int]$Port, [int]$Ms = 2500)
     try {
         $c = New-Object System.Net.Sockets.TcpClient
-        $ar = $c.BeginConnect($hn, $port, $null, $null)
-        $ok = $ar.AsyncWaitHandle.WaitOne($ms)
+        $ar = $c.BeginConnect($HostName, $Port, $null, $null)
+        $ok = $ar.AsyncWaitHandle.WaitOne($Ms)
         $res = $ok -and $c.Connected
         $c.Close()
         return $res
     } catch { return $false }
 }
 function Curl-Code {
-    param([string]$url, [int]$secs = 8)
-    $code = & curl.exe --noproxy '*' -s -o NUL -w '%{http_code}' --max-time $secs $url 2>$null
+    param([string]$Url, [int]$Secs = 8)
+    # --noproxy '*': проверяем сеть напрямую, минуя системный PAC-прокси
+    $code = & $script:VpnCurl --noproxy '*' -s -o NUL -w '%{http_code}' --max-time $Secs $Url 2>$null
     return ($code -as [int])
 }
 
-Say ("== VPN-STATUS  " + (Get-Date -Format s) + " ==")
-Say ''
-Say 'ИНТЕРНЕТ:'
-$t1 = Test-Tcp '1.1.1.1' 443
-if ($t1) { SayOk '  TCP 1.1.1.1:443 (без DNS) ........ OK' } else { SayBad '  TCP 1.1.1.1:443 (без DNS) ........ НЕТ' }
-$t2 = Test-Tcp 'ya.ru' 443
-if ($t2) { SayOk '  ya.ru:443 (DNS + маршрут) ........ OK' } else { SayBad '  ya.ru:443 (DNS + маршрут) ........ НЕТ' }
+# Заголовок и строка ожидания - только на экран (Write-Host, не в отчёт): после всех
+# проверок экран очищается, и вердикт остаётся первой строкой.
+Write-Host ('== VPN-STATUS  ' + (Get-Date -Format s) + ' ==') -ForegroundColor Cyan
+Write-Host 'Собираю состояние: канал до VPS - до 16 с, затем интернет и агент...'
 
-Say ''
-Say 'АГЕНТ (ZCode API):'
+# --- проверки (пока ничего не печатаем) ---
+$st = Get-VpnState -WithChannel
+$t1 = Test-Tcp '1.1.1.1' 443
+$t2 = Test-Tcp 'ya.ru' 443
 $aHttp = Curl-Code 'https://zcode.z.ai'
 $aTcp = Test-Tcp '43.109.101.12' 443
-if ($aHttp -ge 100) { SayOk ('  HTTPS zcode.z.ai ................. OK (HTTP ' + $aHttp + ')') } else { SayBad ('  HTTPS zcode.z.ai ................. НЕТ (' + $aHttp + ')') }
-if ($aTcp) { SayOk '  TCP 43.109.101.12:443 (без DNS) .. OK' } else { SayBad '  TCP 43.109.101.12:443 (без DNS) .. НЕТ' }
 
-Say ''
-Say 'СОСТОЯНИЕ СХЕМЫ:'
-$sb = @(Get-Process -Name 'sing-box', 'sing-box-1')
-if ($sb) { Say ('  sing-box: запущен (pid ' + (($sb | ForEach-Object Id) -join ', ') + ')') } else { Say '  sing-box: не запущен' }
-$tun = Get-NetAdapter -IncludeHidden | Where-Object { $_.Name -eq 'singbox_tun' }
-$up = [bool]($tun -and $tun.Status -eq 'Up')
-if ($up) { Say '  TUN singbox_tun: ПОДНЯТ' } else { Say '  TUN singbox_tun: нет' }
-if (Get-NetTCPConnection -LocalPort 10808 -State Listen) { Say '  socks 10808 (v2rayN): слушает' } else { Say '  socks 10808 (v2rayN): НЕ ОТВЕЧАЕТ' }
-if (Get-NetTCPConnection -LocalPort 8085 -State Listen) { Say '  PAC-сервер 8085: слушает' } else { SayBad '  PAC-сервер 8085: НЕ ОТВЕЧАЕТ (браузер не получит PAC)' }
+$h = Get-VpnHealth $st $st.ExitIp -ExitIpChecked
+$internetOk = [bool]($t1 -and $t2)
+$agentOk = [bool]($aHttp -ge 100)
+$advice = @(Get-VpnAdvice $st $h -InternetOk $internetOk -AgentOk $agentOk)
+$any = [bool]($h.Alarm.Count -gt 0 -or $h.Warn.Count -gt 0 -or -not $internetOk -or -not $agentOk)
+$stamp = Get-Date -Format s
+
+try { Clear-Host } catch { }
+
+# --- 1) вердикт - первая строка ---
+if ($any) {
+    Write-VpnText '== ЕСТЬ ПРОБЛЕМЫ - смотри строки АВАРИЯ / ВНИМАНИЕ ниже ==' 'Red'
+} elseif ($st.TunUp) {
+    Write-VpnText '== ВСЁ В ПОРЯДКЕ: VPN РАБОТАЕТ ==' 'Green'
+} else {
+    Write-VpnText '== ВСЁ В ПОРЯДКЕ: VPN выключен, рабочие домены закрыты ==' 'Green'
+}
+
+# --- 2) что делать: все подходящие подсказки, тексты - из Get-VpnAdvice ---
+Write-VpnText ''
+Write-VpnText 'ЧТО ДЕЛАТЬ:' 'Cyan'
+$adviceColor = 'Gray'
+if ($any) { $adviceColor = 'Yellow' }
+foreach ($a in $advice) { Write-VpnText ('  ' + $a) $adviceColor }
+
+# --- 3) причины (что не так) ---
+if ($any) {
+    Write-VpnText ''
+    [void](Show-VpnHealth $h)
+    if (-not $internetOk) {
+        if ($t1) { Write-VpnText '  АВАРИЯ: интернет есть, но DNS не работает' 'Red' } else { Write-VpnText '  АВАРИЯ: интернета нет' 'Red' }
+    }
+    if (-not $agentOk) {
+        if ($aTcp) { Write-VpnText '  АВАРИЯ: сеть до агента есть, но HTTPS не отвечает' 'Red' } else { Write-VpnText '  АВАРИЯ: агент (ZCode API) недоступен' 'Red' }
+    }
+}
+
+# --- 4) состояние схемы ---
+Write-VpnText ''
+Write-VpnText 'СОСТОЯНИЕ СХЕМЫ:' 'Cyan'
+Show-VpnState $st -WithDns
 $ie = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
-if ($ie.AutoConfigURL) { Say ('  системный прокси: PAC (' + $ie.AutoConfigURL + ')') } elseif ($ie.ProxyEnable -eq 1) { Say ('  системный прокси: вкл (' + $ie.ProxyServer + ')') } else { Say '  системный прокси: выкл' }
-Get-ScheduledTask | Where-Object { $_.TaskName -like 'ai-vps-*' } | ForEach-Object { Say ('  задача ' + $_.TaskName + ': ' + $_.State) }
-# Ожидаемое число строк guard = 1 маркер + домены из единого источника (не хардкод!)
-$DomainFile = 'C:\Users\mestr\Documents\AI\AI VPS\client\corporate-domains.txt'
-$expect = 17
-if (Test-Path $DomainFile) {
-    $d = @(Get-Content $DomainFile | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' } | ForEach-Object { $_.Trim() })
-    if ($d.Count -gt 0) { $expect = 1 + $d.Count }
+if ($ie.AutoConfigURL) { Write-VpnLine 'Системный прокси' ('PAC: ' + $ie.AutoConfigURL) 'info' }
+elseif ($ie.ProxyEnable -eq 1) { Write-VpnLine 'Системный прокси' ('включён вручную (' + $ie.ProxyServer + ')') 'warn' }
+else { Write-VpnLine 'Системный прокси' 'ВЫКЛЮН - браузер идёт мимо PAC' 'bad' }
+foreach ($t in $script:VpnTasks) {
+    $s = Get-VpnTaskState $t
+    Write-VpnLine ('Задача ' + $t) $s $(if ($s -eq 'Running') { 'ok' } else { 'bad' })
 }
-$hg = @(Get-Content "$env:SystemRoot\System32\drivers\etc\hosts" | Where-Object { $_ -like '*ai-vps corporate guard*' }).Count
-Say ('  hosts guard: ' + $hg + ' из ' + $expect + ' строк' + $(if ($hg -eq $expect) { ' (домены закрыты без VPN - норма)' } elseif ($hg -eq 0) { ' (домены НЕ заблокированы!)' } else { ' (НЕПОЛНАЯ блокировка!)' }))
+$sb = @(Get-Process -Name 'sing-box', 'sing-box-1')
+Write-VpnLine 'sing-box' $(if ($sb.Count -gt 0) { 'запущен (pid ' + (($sb | ForEach-Object Id) -join ', ') + ')' } else { 'не запущен' }) 'info'
 
-Say ''
-Say 'ВЕРДИКТ:'
-$internetOk = $t1 -and $t2
-if ($internetOk) { SayOk '  интернет есть' } elseif ($t1) { SayBad '  интернет есть, но DNS не работает' } else { SayBad '  интернета нет' }
-if ($aHttp -ge 100) { SayOk '  агент (ZCode API) доступен' } elseif ($aTcp) { SayBad '  сеть до агента есть, но HTTPS не отвечает' } else { SayBad '  агент (ZCode API) недоступен' }
+# --- 5) интернет ---
+Write-VpnText ''
+Write-VpnText 'ИНТЕРНЕТ:' 'Cyan'
+Write-VpnLine '1.1.1.1:443 (без DNS)' $(if ($t1) { 'OK' } else { 'НЕТ' }) $(if ($t1) { 'ok' } else { 'bad' })
+Write-VpnLine 'ya.ru:443 (DNS + маршрут)' $(if ($t2) { 'OK' } else { 'НЕТ' }) $(if ($t2) { 'ok' } else { 'bad' })
 
-if (-not $internetOk -and $up) {
-    SayBad '  ПОДСКАЗКА: TUN поднят без живого v2rayN и глушит интернет -> жми VPN-FIX.cmd (или запусти v2rayN)'
-} elseif (-not $internetOk) {
-    SayBad '  ПОДСКАЗКА: интернета нет даже без схемы - роутер/провайдер, VPN-схема ни при чём'
-} elseif ($up -and -not ($aHttp -ge 100)) {
-    SayBad '  ПОДСКАЗКА: TUN поднят и режет агента -> в PowerShell: Stop-ScheduledTask ai-vps-tun'
-} elseif ($internetOk -and ($aHttp -ge 100)) {
-    Say '  ПОДСКАЗКА: всё в порядке; если ассистент молчит - проблема на стороне ZCode-сервиса, а не у тебя'
-}
+# --- 6) агент ---
+Write-VpnText ''
+Write-VpnText 'АГЕНТ (ZCode API):' 'Cyan'
+Write-VpnLine 'HTTPS zcode.z.ai' $(if ($aHttp -ge 100) { 'OK (HTTP ' + $aHttp + ')' } else { 'НЕТ (' + $aHttp + ')' }) $(if ($aHttp -ge 100) { 'ok' } else { 'bad' })
+Write-VpnLine 'TCP 43.109.101.12:443' $(if ($aTcp) { 'OK' } else { 'НЕТ' }) $(if ($aTcp) { 'ok' } else { 'bad' })
 
-Say ''
-Say ('полный отчёт: ' + $Report)
-$Log | Set-Content -Path $Report -Encoding utf8
+Write-VpnText ''
+Write-VpnText ('полный отчёт: ' + $Report + '  (замер ' + $stamp + ')')
+$script:VpnReport | Set-Content -Path $Report -Encoding utf8

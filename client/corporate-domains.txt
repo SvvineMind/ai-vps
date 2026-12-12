@@ -1,8 +1,10 @@
 # Corporate domains: blocked in hosts without VPN, via VPN during TUN sessions.
 # One domain per line, '#' lines are ignored. Both watchdog-hosts.ps1 and
 # VPN-fix.ps1 read this file at startup. The TUN config (singbox-tun.json)
-# keeps its own suffix rule - claude.ai / claude.com / anthropic.com cover
-# all their subdomains there.
+# keeps its own suffix rule covering every parent domain of the groups below
+# (claude.ai/claude.com/anthropic.com, proton.me/protonmail.com/pm.me,
+# withpersona.com, chatgpt.com/chat.com/openai.com/searchgpt.com/ai.com,
+# oaistatic.com/oaiusercontent.com/oaistatsig.com).
 claude.ai
 www.claude.ai
 a.claude.ai
@@ -19,3 +21,44 @@ code.claude.com
 api.anthropic.com
 s-cdn.anthropic.com
 assets-proxy.anthropic.com
+mail.proton.me
+account.proton.me
+proton.me
+www.proton.me
+protonmail.com
+www.protonmail.com
+pm.me
+www.pm.me
+withpersona.com
+inquiry.withpersona.com
+app.withpersona.com
+cdn.withpersona.com
+sdk.withpersona.com
+miniapp.withpersona.com
+t.withpersona.com
+webrtc-consumer.withpersona.com
+webrtc-stun.withpersona.com
+docs.withpersona.com
+status.withpersona.com
+chatgpt.com
+www.chatgpt.com
+chat.com
+searchgpt.com
+ai.com
+openai.com
+www.openai.com
+chat.openai.com
+platform.openai.com
+auth.openai.com
+oaistatic.com
+oaiusercontent.com
+oaistatsig.com
+# --- МАРШРУТ-ОНЛИ (только PAC/TUN, в hosts НЕ вносить!): общие сервисы ---
+# auth0/cloudflare(Turnstile)/identrust/sentry/statsig/intercom/featuregates
+# нужны Codex/ChatGPT для загрузки настроек рабочей области, но они общие для
+# половины интернета - блок без VPN сломал бы обычный интернет (грабля №29).
+# auth0.com / cloudflare.com / identrust.com / sentry.io / statsig.com
+# intercom.io / intercomcdn.com / featuregates.org / datadoghq.com
+# drimsim.com / drimsim.app.link - eSIM с иностранным номером (приём SMS для
+# верификаций OpenAI/Anthropic); оплата и активация идут через VPN (карта РФ
+# не должна светиться на зарубежном сервисе), в hosts НЕ вносить.

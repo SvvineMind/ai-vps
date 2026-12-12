@@ -2,7 +2,7 @@
     install-permanent.ps1 - регистрирует три задачи постоянной схемы:
 
       ai-vps-tun       одноразовый запуск sing-box TUN (tun-start.ps1). БЕЗ триггера:
-                       стартует ТОЛЬКО вручную кнопкой VPN-ON.cmd (урок 2026-12-06:
+                       стартует ТОЛЬКО вручную кнопкой VPN-ON (урок 2026-12-06:
                        всегда-включённый TUN недопустим). Стартует только при живом
                        апстриме socks 127.0.0.1:10808 (v2rayN); ждёт до 120 с, иначе
                        выходит, ничего не запуская. Никакого перезапуска.
@@ -14,7 +14,7 @@
                        отдаётся по http://127.0.0.1:8085. Слушает только localhost.
 
     Задачи скрытные, высшие права. Брандмауэр не трогается.
-    Выключить навсегда: VPN-FIX.cmd на рабочем столе (отключает обе задачи).
+    Выключить навсегда: VPN-FIX на рабочем столе (отключает обе задачи).
     Запуск: от администратора.
 #>
 [CmdletBinding()]
@@ -73,7 +73,7 @@ $actionTun = New-ScheduledTaskAction -Execute 'powershell.exe' `
     -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ClientDir\tun-start.ps1`"" `
     -WorkingDirectory $ClientDir
 Register-ScheduledTask -TaskName 'ai-vps-tun' -Action $actionTun `
-    -Settings $settingsTun -Principal $principal -Description 'ai-vps scoped TUN (manual start via VPN-ON.cmd)' | Out-Null
+    -Settings $settingsTun -Principal $principal -Description 'ai-vps scoped TUN (manual start via VPN-ON)' | Out-Null
 
 $actionDog = New-ScheduledTaskAction -Execute 'powershell.exe' `
     -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ClientDir\watchdog-hosts.ps1`"" `
@@ -87,7 +87,7 @@ $actionPac = New-ScheduledTaskAction -Execute 'powershell.exe' `
 Register-ScheduledTask -TaskName 'ai-vps-pac' -Action $actionPac -Trigger $trigger `
     -Settings $settingsPac -Principal $principal -Description 'ai-vps local HTTP PAC server (Chromium ignores file:// PAC)' | Out-Null
 
-Write-Output 'Starting watchdog and PAC-server tasks (TUN task stays idle - manual start via VPN-ON.cmd)...'
+Write-Output 'Starting watchdog and PAC-server tasks (TUN task stays idle - manual start via VPN-ON)...'
 Start-ScheduledTask -TaskName 'ai-vps-watchdog'
 Start-ScheduledTask -TaskName 'ai-vps-pac'
 Start-Sleep -Seconds 6
@@ -96,7 +96,7 @@ $dog = Get-ScheduledTask -TaskName 'ai-vps-watchdog'
 $tun = Get-ScheduledTask -TaskName 'ai-vps-tun'
 $pac = Get-ScheduledTask -TaskName 'ai-vps-pac'
 Write-Output ("ai-vps-watchdog state: {0}" -f $dog.State)
-Write-Output ("ai-vps-tun state:      {0}   (Ready = ждёт ручного запуска кнопкой VPN-ON.cmd)" -f $tun.State)
+Write-Output ("ai-vps-tun state:      {0}   (Ready = ждёт ручного запуска кнопкой VPN-ON)" -f $tun.State)
 Write-Output ("ai-vps-pac state:      {0}" -f $pac.State)
 
 # --- встроенный контрольный тест киллсвитча: поднять TUN -> погасить -> hosts снова заблокирован ---
@@ -139,13 +139,13 @@ if ($socksOk) {
         Write-Output '  KILL SWITCH TEST: FAIL - смотри логи' -ForegroundColor Red
         "$(Get-Date -Format o) kill switch test: FAIL (up=$testUp block=$testBlock)" | Out-File -FilePath $InstallLog -Append -Encoding utf8
     }
-    Write-Output '  (TUN оставлен выключенным - включается кнопкой VPN-ON.cmd)'
+    Write-Output '  (TUN оставлен выключенным - включается кнопкой VPN-ON)'
 } else {
     Write-Output '  SKIP: v2rayN не отвечает (socks 10808) - запусти v2rayN и прогони тест вручную.'
 }
 
 Write-Output ''
-Write-Output 'Готово. Навсегда выключить: VPN-FIX.cmd. Запустить TUN-сессию: VPN-ON.cmd.'
+Write-Output 'Готово. Навсегда выключить: VPN-FIX. Запустить TUN-сессию: VPN-ON.'
 "$(Get-Date -Format o) install finished OK" | Out-File -FilePath $InstallLog -Append -Encoding utf8
 } catch {
     "$(Get-Date -Format o) INSTALL FAILED: $($_ | Out-String)" | Out-File -FilePath $InstallLog -Append -Encoding utf8

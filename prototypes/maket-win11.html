@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="ru" data-zcode-design>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет: VPN как в Windows 11</title>
+<script id="auto-designer-preview-contract" type="application/json">
+{
+  "artifactRole": "web-page",
+  "authoringViewport": { "width": 1440, "height": 900 },
+  "deviceAdaptation": { "enabled": true, "strategy": "responsive", "supportedDevices": ["desktop", "tablet", "mobile"] },
+  "breakpoints": { "mobileMax": 767, "tabletMin": 768, "tabletMax": 1023, "desktopMin": 1024 },
+  "defaultDevice": "canvas"
+}
+</script>
+<style>
+/* ─── Токены ─────────────────────────────────────────────────────────────
+   Здесь задано всё. Два набора:
+   • холст страницы (то, на чём лежат макеты) — L- светлый, D- тёмный;
+   • Windows 11 — цвета WinUI из исходников WinUI (microsoft-ui-xaml,
+     ThemeResources), оттенки акцента — системная палитра этой машины
+     (HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent).
+   Классы .t-light / .t-dark только связывают L-/D- значения с переменными --w-*. */
+:root {
+  /* шрифты: только те, что уже стоят в Windows 11 */
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-glyph: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --fs-caption: 12px; --fs-body: 14px; --fs-lead: 16px; --fs-h2: 20px; --fs-h1: 28px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-control: 4px; --radius-overlay: 8px; --radius-page: 12px;
+  --dur-fast: 100ms; --dur-state: 150ms; --dur-enter: 250ms;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+
+  /* холст страницы */
+  --L-canvas: #F3F3F1; --L-surface: #FCFCFB; --L-fg: #1B1A18; --L-muted: #5C5A56; --L-border: #DDDAD4;
+  --L-accent: #692782; --L-accent-ink: #FFFFFF; --L-accent-soft: rgba(105, 39, 130, .12);
+  --D-canvas: #181818; --D-surface: #212121; --D-fg: #F1F0EE; --D-muted: #B4B2AE; --D-border: #3A3A38;
+  --D-accent: #DB9EE5; --D-accent-ink: #1B0721; --D-accent-soft: rgba(219, 158, 229, .14);
+  --canvas: var(--L-canvas); --surface: var(--L-surface); --fg: var(--L-fg); --muted: var(--L-muted);
+  --border: var(--L-border); --accent: var(--L-accent); --accent-ink: var(--L-accent-ink); --accent-soft: var(--L-accent-soft);
+
+  /* «рабочий стол» под макетами */
+  --L-wall: radial-gradient(70% 90% at 18% 8%, #5E6B8C 0%, rgba(94, 107, 140, 0) 62%), radial-gradient(80% 90% at 88% 96%, #46516C 0%, rgba(70, 81, 108, 0) 60%), linear-gradient(158deg, #56627F 0%, #3A4155 100%);
+  --D-wall: radial-gradient(70% 90% at 18% 8%, #33405A 0%, rgba(51, 64, 90, 0) 62%), radial-gradient(80% 90% at 88% 96%, #263046 0%, rgba(38, 48, 70, 0) 60%), linear-gradient(158deg, #232A38 0%, #14171D 100%);
+  --stage-ink: #F3F4F8; --stage-ink-2: #D5DAE6;
+  --desk-label: #FFFFFF; --desk-label-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 4px rgba(0, 0, 0, .5);
+  --sc-arrow: #1E6FE0; --sc-box: #FFFFFF; --ps-blue: #2E7FD0;
+
+  /* Windows 11: текст и заливки */
+  --L-text-1: #000000E4; --D-text-1: #FFFFFF;
+  --L-text-2: #0000009E; --D-text-2: #FFFFFFC5;
+  --L-text-dis: #0000005C; --D-text-dis: #FFFFFF5D;
+  --L-on-accent: #FFFFFF; --D-on-accent: #000000;
+  --L-fill: #FFFFFFB3; --D-fill: #FFFFFF0F;
+  --L-fill-hover: #F9F9F980; --D-fill-hover: #FFFFFF15;
+  --L-fill-press: #F9F9F94D; --D-fill-press: #FFFFFF08;
+  --L-fill-dis: #F9F9F94D; --D-fill-dis: #FFFFFF0B;
+  --L-stroke: #0000000F; --D-stroke: #FFFFFF12;
+  --L-stroke-bottom: #00000029; --D-stroke-bottom: #FFFFFF18;
+  --L-card: #FFFFFFB3; --D-card: #FFFFFF0D;
+  --L-divider: #0000000F; --D-divider: #FFFFFF15;
+  --L-solid: #F3F3F3; --D-solid: #202020;
+  --L-smoke: #0000004D; --D-smoke: #0000004D;
+  --L-acrylic: #F9F9F9; --D-acrylic: #2C2C2C;
+  --L-acrylic-br: #0000001A; --D-acrylic-br: #FFFFFF14;
+  --L-taskbar: #EDF1F5; --D-taskbar: #202020;
+  --L-tray-ink: #1A1A1A; --D-tray-ink: #FFFFFF;
+  --L-win-br: #0000002E; --D-win-br: #FFFFFF1F;
+  --L-win-shadow: 0 16px 44px rgba(0, 0, 0, .30), 0 2px 8px rgba(0, 0, 0, .16);
+  --D-win-shadow: 0 16px 44px rgba(0, 0, 0, .60), 0 2px 8px rgba(0, 0, 0, .40);
+  --L-toast-shadow: 0 8px 26px rgba(0, 0, 0, .28), 0 1px 3px rgba(0, 0, 0, .14);
+  --D-toast-shadow: 0 8px 26px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .35);
+  --L-mica: rgba(243, 243, 243, .84); --D-mica: rgba(32, 32, 32, .84);
+  --L-hover-br: #00000033; --D-hover-br: #FFFFFF1A;
+
+  /* Windows 11: акцент — оттенки этой машины, как их отдаёт система (UISettings.GetColorValue) */
+  --sys-accent: #A94DC1;
+  --L-accent-fill: #8E3AA7; --D-accent-fill: #DB9EE5;   /* SystemAccentColorDark1 / Light2 */
+  --L-accent-text: #692782; --D-accent-text: #F0C0F4;   /* SystemAccentColorDark2 / Light3 */
+
+  /* Windows 11: смысловые цвета */
+  --L-ok: #0F7B0F; --D-ok: #6CCB5F;
+  --L-warn: #9D5D00; --D-warn: #FCE100;
+  --L-bad: #C42B1C; --D-bad: #FF99A4;
+  --L-ib-info: #F6F6F680; --D-ib-info: #FFFFFF08;
+  --L-ib-ok: #DFF6DD; --D-ib-ok: #393D1B;
+  --L-ib-warn: #FFF4CE; --D-ib-warn: #433519;
+  --L-ib-bad: #FDE7E9; --D-ib-bad: #442726;
+  --L-ib-ink: #FFFFFF; --D-ib-ink: #000000;
+  --tray-green: #2ECC71; --sc-box-br: rgba(0, 0, 0, .18);
+  --tile-on: #28BE64; --tile-off: #CD463C; --tile-status: #3278D7; --tile-fix: #F09614;
+  --tile-ink: #FFFFFF; --tray-gray: #6E7680; --tray-alarm: #E04434; --tray-warn: #F3B21E;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-canvas="light"]) {
+    --canvas: var(--D-canvas); --surface: var(--D-surface); --fg: var(--D-fg); --muted: var(--D-muted);
+    --border: var(--D-border); --accent: var(--D-accent); --accent-ink: var(--D-accent-ink); --accent-soft: var(--D-accent-soft);
+  }
+}
+:root[data-canvas="dark"] {
+  --canvas: var(--D-canvas); --surface: var(--D-surface); --fg: var(--D-fg); --muted: var(--D-muted);
+  --border: var(--D-border); --accent: var(--D-accent); --accent-ink: var(--D-accent-ink); --accent-soft: var(--D-accent-soft);
+}
+
+.t-light {
+  color-scheme: light;
+  --w-t1: var(--L-text-1); --w-t2: var(--L-text-2); --w-tdis: var(--L-text-dis); --w-on-accent: var(--L-on-accent);
+  --w-fill: var(--L-fill); --w-fill-hover: var(--L-fill-hover); --w-fill-press: var(--L-fill-press); --w-fill-dis: var(--L-fill-dis);
+  --w-stroke: var(--L-stroke); --w-stroke-bottom: var(--L-stroke-bottom); --w-card: var(--L-card); --w-divider: var(--L-divider);
+  --w-solid: var(--L-solid); --w-smoke: var(--L-smoke); --w-acrylic: var(--L-acrylic); --w-acrylic-br: var(--L-acrylic-br);
+  --w-taskbar: var(--L-taskbar); --w-tray-ink: var(--L-tray-ink); --w-win-br: var(--L-win-br); --w-win-shadow: var(--L-win-shadow);
+  --w-toast-shadow: var(--L-toast-shadow); --w-mica: var(--L-mica); --w-hover-br: var(--L-hover-br);
+  --w-accent-fill: var(--L-accent-fill); --w-accent-text: var(--L-accent-text);
+  --w-ok: var(--L-ok); --w-warn: var(--L-warn); --w-bad: var(--L-bad);
+  --w-ok-on: var(--D-ok); --w-warn-on: var(--D-warn); --w-bad-on: var(--D-bad);   /* точки на акцентной плитке */
+  --w-ib-info: var(--L-ib-info); --w-ib-warn: var(--L-ib-warn); --w-ib-bad: var(--L-ib-bad); --w-ib-ink: var(--L-ib-ink);
+  --w-wall: var(--L-wall);
+}
+.t-dark {
+  color-scheme: dark;
+  --w-t1: var(--D-text-1); --w-t2: var(--D-text-2); --w-tdis: var(--D-text-dis); --w-on-accent: var(--D-on-accent);
+  --w-fill: var(--D-fill); --w-fill-hover: var(--D-fill-hover); --w-fill-press: var(--D-fill-press); --w-fill-dis: var(--D-fill-dis);
+  --w-stroke: var(--D-stroke); --w-stroke-bottom: var(--D-stroke-bottom); --w-card: var(--D-card); --w-divider: var(--D-divider);
+  --w-solid: var(--D-solid); --w-smoke: var(--D-smoke); --w-acrylic: var(--D-acrylic); --w-acrylic-br: var(--D-acrylic-br);
+  --w-taskbar: var(--D-taskbar); --w-tray-ink: var(--D-tray-ink); --w-win-br: var(--D-win-br); --w-win-shadow: var(--D-win-shadow);
+  --w-toast-shadow: var(--D-toast-shadow); --w-mica: var(--D-mica); --w-hover-br: var(--D-hover-br);
+  --w-accent-fill: var(--D-accent-fill); --w-accent-text: var(--D-accent-text);
+  --w-ok: var(--D-ok); --w-warn: var(--D-warn); --w-bad: var(--D-bad);
+  --w-ok-on: var(--L-ok); --w-warn-on: var(--L-warn); --w-bad-on: var(--L-bad);
+  --w-ib-info: var(--D-ib-info); --w-ib-warn: var(--D-ib-warn); --w-ib-bad: var(--D-ib-bad); --w-ib-ink: var(--D-ib-ink);
+  --w-wall: var(--D-wall);
+}
+
+/* ─── база ─────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--canvas); color: var(--fg);
+  font: var(--fs-body)/1.5 var(--font-body);
+  text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:disabled { cursor: default; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-control); }
+.g { font-family: var(--font-glyph); font-weight: 400; line-height: 1; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ─── шапка: название + переключатель состояния ────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-in { max-width: 1240px; margin: 0 auto; padding: var(--space-2) var(--space-5); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .01em; }
+.brand .g { font-size: 18px; color: var(--accent); }
+.states { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); margin: 0 auto; }
+.states button { min-height: 32px; padding: 0 14px; border-radius: 999px; color: var(--muted); transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.states button:hover { background: var(--accent-soft); color: var(--fg); }
+.states button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.topbar-note { font-size: var(--fs-caption); color: var(--muted); }
+
+/* ─── каркас разделов ──────────────────────────────────────────────────── */
+main { max-width: 1240px; margin: 0 auto; padding: 0 var(--space-5) var(--space-7); }
+.intro { padding: var(--space-6) 0 var(--space-5); }
+.intro h1 { font-family: var(--font-display); font-size: var(--fs-h1); line-height: 1.15; letter-spacing: -.015em; font-weight: 600; }
+.intro p { margin-top: var(--space-3); max-width: 66ch; color: var(--muted); }
+html { scroll-padding-top: 64px; }
+.jump { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin-top: var(--space-4); }
+.jump a { display: inline-flex; align-items: center; min-height: 32px; color: var(--muted); border-bottom: 1px solid transparent; transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.jump a:hover { color: var(--fg); border-bottom-color: var(--fg); }
+.blk { padding: var(--space-6) 0; border-top: 1px solid var(--border); }
+.blk-num { font-family: var(--font-mono); font-size: var(--fs-caption); letter-spacing: .08em; color: var(--muted); }
+.blk h2 { margin-top: var(--space-1); font-family: var(--font-display); font-size: var(--fs-h2); line-height: 1.2; letter-spacing: -.01em; font-weight: 600; }
+.blk-lead { margin-top: var(--space-2); max-width: 70ch; color: var(--muted); }
+.blk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-4); }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.seg button { min-height: 28px; padding: 0 12px; border-radius: 999px; font-size: var(--fs-caption); letter-spacing: .02em; color: var(--muted); transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.seg button:hover { background: var(--accent-soft); color: var(--fg); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--canvas); font-weight: 600; }
+.ghost { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); transition: border-color var(--dur-fast) var(--ease); }
+.ghost:hover { border-color: var(--fg); }
+.ghost .g { font-size: 14px; }
+.tool-note { font-size: var(--fs-caption); color: var(--muted); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
+.pair + .pair { margin-top: var(--space-3); }
+.pair-label { margin-top: var(--space-5); font-weight: 600; }
+.pair-label small { display: block; margin-top: 2px; font-size: var(--fs-body); font-weight: 400; color: var(--muted); }
+.notes { margin-top: var(--space-4); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-6); }
+.notes li { position: relative; padding-left: 18px; max-width: 62ch; color: var(--muted); }
+.notes li::before { content: ""; position: absolute; left: 2px; top: .66em; width: 6px; height: 6px; border-radius: 50%; background: var(--fg); opacity: .55; }
+.callout { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-overlay); background: var(--surface); max-width: 90ch; }
+.callout strong { font-weight: 600; }
+.callout p { color: var(--muted); margin-top: 2px; }
+
+/* ─── «сцены»: рабочий стол, панель задач ──────────────────────────────── */
+.stage {
+  position: relative; overflow: hidden; border-radius: var(--radius-page);
+  border: 1px solid var(--w-hover-br); background: var(--w-wall);
+  display: grid; place-items: center; padding: var(--space-7) var(--space-3);
+  min-height: 220px;
+}
+.stage-tag { position: absolute; top: 10px; left: 14px; font-size: var(--fs-caption); letter-spacing: .02em; color: var(--stage-ink); opacity: .92; }
+.taskbar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 48px;
+  display: flex; align-items: center; justify-content: flex-end; padding-right: 6px;
+  background: var(--w-taskbar); color: var(--w-tray-ink);
+}
+.tb-item { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-control); font-size: 16px; }
+.tb-item.exp { background: var(--w-fill); }
+.tb-text { padding: 0 8px; font-size: var(--fs-caption); letter-spacing: .06em; text-align: center; }
+.tb-text.two { line-height: 1.4; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.tip {
+  position: absolute; white-space: nowrap; padding: 4px 10px; border-radius: var(--radius-control);
+  background: var(--w-acrylic); border: 1px solid var(--w-acrylic-br); box-shadow: var(--w-toast-shadow);
+  font-size: var(--fs-caption); line-height: 1.4; color: var(--w-t1);
+}
+
+/* ─── окно ─────────────────────────────────────────────────────────────── */
+.stage.win-stage { min-height: 560px; padding-bottom: var(--space-6); }
+.win {
+  position: relative; width: 400px; max-width: 100%;
+  background: var(--w-solid); color: var(--w-t1);
+  border: 1px solid var(--w-win-br); border-radius: var(--radius-overlay);
+  box-shadow: var(--w-win-shadow); overflow: hidden;
+  transition: background var(--dur-state) var(--ease);
+}
+.mica .win { background: var(--w-mica); -webkit-backdrop-filter: blur(34px) saturate(130%); backdrop-filter: blur(34px) saturate(130%); }
+.win-tb { display: flex; align-items: center; height: 32px; padding-left: 14px; }
+.win-appicon { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; background: var(--sys-accent); color: var(--tile-ink); font-size: 12px; }
+.win-title { margin-left: 10px; font-weight: 600; letter-spacing: .01em; }
+.win-caps { margin-left: auto; display: flex; height: 100%; }
+.win-cap { width: 46px; display: grid; place-items: center; font-size: 12px; }
+.win-b { padding: var(--space-4); }
+.hero {
+  display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px;
+  border-radius: var(--radius-control); background: var(--w-card); border: 1px solid var(--w-stroke);
+  transition: background var(--dur-state) var(--ease), color var(--dur-state) var(--ease);
+}
+.hero.is-on { background: var(--w-accent-fill); border-color: transparent; color: var(--w-on-accent); }
+.hero-icon { font-size: 26px; flex: none; }
+.hero-main { flex: 1; min-width: 0; }
+.hero-l1 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.hero-name { font-size: var(--fs-lead); font-weight: 600; letter-spacing: .01em; }
+.hero-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; white-space: nowrap; }
+.hero-sub { margin-top: 2px; font-size: var(--fs-caption); color: var(--w-t2); }
+.hero.is-on .hero-sub { color: var(--w-on-accent); opacity: .82; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--w-t2); }
+.dot.ok { background: var(--w-ok); } .dot.warn { background: var(--w-warn); } .dot.bad { background: var(--w-bad); }
+.hero.is-on .dot.ok { background: var(--w-ok-on); } .hero.is-on .dot.warn { background: var(--w-warn-on); } .hero.is-on .dot.bad { background: var(--w-bad-on); }
+.hero.is-on .dot.none { background: var(--w-on-accent); opacity: .8; }
+.progress { position: relative; height: 3px; margin-top: 8px; border-radius: 2px; overflow: hidden; background: var(--w-fill); }
+.progress span { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left center; transform: scaleX(0); background: var(--w-accent-fill); transition: transform var(--dur-state) linear; }
+.hero.is-on .progress { background: var(--w-on-accent); opacity: .3; }
+.hero.is-on .progress span { background: var(--w-on-accent); }
+.actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 10px;
+  border-radius: var(--radius-control); color: var(--w-t1); background: var(--w-fill);
+  border: 1px solid var(--w-stroke); border-bottom-color: var(--w-stroke-bottom);
+  transition: background var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+}
+.btn .g { font-size: 16px; }
+.btn:hover:not(:disabled) { background: var(--w-fill-hover); }
+.btn:active:not(:disabled) { background: var(--w-fill-press); color: var(--w-t2); }
+.btn-accent { background: var(--w-accent-fill); color: var(--w-on-accent); border-color: transparent; }
+.btn-accent:hover:not(:disabled) { background: var(--w-accent-fill); opacity: .9; }
+.btn-accent:active:not(:disabled) { background: var(--w-accent-fill); opacity: .8; color: var(--w-on-accent); }
+.btn-danger:not(:disabled) { color: var(--w-bad); }
+.btn:disabled { color: var(--w-tdis); background: var(--w-fill-dis); border-color: var(--w-stroke); border-bottom-color: transparent; }
+.win-cap-note { margin-top: var(--space-2); font-size: var(--fs-caption); color: var(--w-t2); }
+.note { margin-top: var(--space-4); }
+.quiet { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; padding: 6px 2px; }
+.quiet .g { flex: none; margin-top: 3px; font-size: 16px; color: var(--w-ok); }
+.ib { display: flex; align-items: flex-start; gap: 14px; min-height: 48px; padding: 14px 16px; border-radius: var(--radius-control); border: 1px solid var(--w-stroke); }
+.ib-info { background: var(--w-ib-info); --sev: var(--w-accent-fill); }
+.ib-warn { background: var(--w-ib-warn); --sev: var(--w-warn); }
+.ib-bad { background: var(--w-ib-bad); --sev: var(--w-bad); }
+.ib-ic { position: relative; flex: none; width: 16px; height: 16px; margin-top: 1px; font-size: 16px; }
+.ib-ic .bg { color: var(--sev); }
+.ib-ic .fg { position: absolute; inset: 0; color: var(--w-ib-ink); }
+.ib-main { flex: 1; min-width: 0; }
+.ib-title { font-weight: 600; }
+.ib-msg { margin-top: 2px; }
+.ib-msg li { margin-top: 4px; }
+.ib-msg .why { color: var(--w-t2); }
+.exp { margin-top: var(--space-4); border: 1px solid var(--w-stroke); border-radius: var(--radius-control); overflow: hidden; }
+.exp-h { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 var(--space-4); text-align: left; color: var(--w-t1); transition: background var(--dur-fast) var(--ease); }
+.exp-h:hover { background: var(--w-fill); }
+.exp-h .chev { flex: none; font-size: 12px; transition: transform var(--dur-state) var(--ease); }
+.exp-h[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.exp-b { display: none; padding: 0 var(--space-4) var(--space-4); }
+.exp.open .exp-b { display: block; }
+.srow { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); min-height: 32px; padding: 4px 0; border-top: 1px solid var(--w-divider); }
+.exp-b .srow:first-child { border-top: 0; }
+.srow-k { color: var(--w-t2); }
+.srow-v { display: inline-flex; align-items: center; gap: 8px; text-align: right; }
+.srow-v.bad { color: var(--w-bad); font-weight: 600; }
+.srow-v.warn { color: var(--w-warn); font-weight: 600; }
+.srow-v.ok .dot { background: var(--w-ok); } .srow-v.warn .dot { background: var(--w-warn); } .srow-v.bad .dot { background: var(--w-bad); }
+.exp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-3); border-top: 1px solid var(--w-divider); padding-top: var(--space-1); }
+.link { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: var(--w-accent-text); }
+.link:hover { text-decoration: underline; }
+.link-hint { font-size: var(--fs-caption); color: var(--w-t2); }
+.smoke { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: var(--space-5); background: var(--w-smoke); }
+.smoke[hidden] { display: none; }
+.dlg { width: 100%; padding: var(--space-5) var(--space-5) var(--space-4); border-radius: var(--radius-overlay); background: var(--w-solid); border: 1px solid var(--w-stroke); box-shadow: var(--w-win-shadow); }
+.dlg h3 { font-size: var(--fs-h2); line-height: 1.25; font-weight: 600; }
+.dlg p { margin-top: var(--space-3); }
+.dlg-btns { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-5); }
+
+/* ─── уведомление ──────────────────────────────────────────────────────── */
+.stage.toast-stage { min-height: 330px; }
+.toast {
+  position: absolute; right: var(--space-4); bottom: 64px; width: 364px; max-width: calc(100% - 32px);
+  padding: 10px 12px 12px 16px; border-radius: var(--radius-overlay);
+  background: var(--w-acrylic); border: 1px solid var(--w-acrylic-br); box-shadow: var(--w-toast-shadow); color: var(--w-t1);
+}
+.toast[hidden] { display: none; }
+.toast.is-in { animation: toast-in var(--dur-enter) var(--ease) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.toast-top { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.toast-appicon { flex: none; width: 20px; height: 20px; display: grid; place-items: center; }
+.toast-appicon.tile-sm { border-radius: 5px; background: var(--sys-accent); color: var(--tile-ink); font-size: 14px; }
+.toast-app { flex: 1; min-width: 0; font-size: var(--fs-caption); color: var(--w-t2); }
+.toast-x { flex: none; width: 32px; height: 32px; margin-right: -8px; border-radius: var(--radius-control); display: grid; place-items: center; font-size: 12px; color: var(--w-t2); transition: background var(--dur-fast) var(--ease); }
+.toast-x:hover { background: var(--w-fill-hover); }
+.toast-title { margin-top: 2px; font-weight: 600; }
+.toast-body { margin-top: 2px; }
+
+/* ─── область скрытых значков ──────────────────────────────────────────── */
+.stage.tray-stage { min-height: 300px; }
+.flyout {
+  position: absolute; right: 160px; bottom: 54px; padding: 4px; border-radius: var(--radius-overlay);
+  display: grid; grid-template-columns: repeat(5, 40px); grid-auto-rows: 40px;
+  background: var(--w-acrylic); border: 1px solid var(--w-acrylic-br); box-shadow: var(--w-toast-shadow); color: var(--w-tray-ink);
+}
+.tr-cell { display: grid; place-items: center; border-radius: var(--radius-control); font-size: 16px; }
+.tr-glyph { font-size: 16px; line-height: 1; }
+.s-on { color: var(--w-accent-fill); } .s-off { color: var(--w-tray-ink); opacity: .62; }
+.s-warn { color: var(--w-warn); } .s-bad { color: var(--w-bad); }
+.s-on.green { color: var(--tile-on); } .s-on.mono { color: var(--w-tray-ink); } .s-off.mono { opacity: .62; }
+.tray-stage { container-type: inline-size; }
+.tray-stage .tip { z-index: 3; left: var(--space-3); bottom: 9px; }
+@container (max-width: 560px) { .tray-stage .tip { bottom: 158px; } }
+
+/* ─── таблица сравнения значка ─────────────────────────────────────────── */
+.scrollx { margin-top: var(--space-4); overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-overlay); background: var(--surface); }
+.zoom { display: grid; grid-template-columns: 168px repeat(8, minmax(96px, 1fr)); min-width: 1024px; }
+.zoom > div { min-height: 64px; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); border-left: 1px solid var(--border); display: flex; align-items: center; gap: var(--space-3); }
+.zoom > .h { border-top: 0; }
+.zoom > div:nth-child(9n + 1) { border-left: 0; }
+.zoom .h { min-height: 40px; font-size: var(--fs-caption); letter-spacing: .02em; color: var(--muted); background: color-mix(in srgb, var(--canvas) 60%, var(--surface)); }
+.zoom .h.span { grid-column: span 4; justify-content: center; }
+.zoom .h.corner { grid-column: 1; }
+.zoom .rl { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; font-size: var(--fs-caption); color: var(--muted); }
+.zoom .rl b { font-size: var(--fs-body); font-weight: 600; color: var(--fg); }
+.zoom .big { flex: none; width: 80px; height: 80px; display: grid; place-items: center; border-radius: var(--radius-overlay); }
+.zoom .lt .big { background: var(--L-taskbar); } .zoom .dt .big { background: var(--D-taskbar); }
+.zoom .big .g, .zoom .big svg { font-size: 80px; width: 80px; height: 80px; }
+.zoom .ic.s-on { color: var(--L-accent-fill); }
+.zoom .lt .ic.s-off, .zoom .lt .ic.mono { color: var(--L-tray-ink); }
+.zoom .dt .ic.s-on { color: var(--D-accent-fill); }
+.zoom .lt .ic.s-on.green, .zoom .dt .ic.s-on.green { color: var(--tray-green); }
+.zoom .dt .ic.s-off, .zoom .dt .ic.mono { color: var(--D-tray-ink); }
+.zoom .ic.s-warn { color: var(--L-warn); } .zoom .dt .ic.s-warn { color: var(--D-warn); }
+.zoom .ic.s-bad { color: var(--L-bad); } .zoom .dt .ic.s-bad { color: var(--D-bad); }
+.zoom .real { flex: none; width: 56px; height: 24px; border-radius: 4px; display: grid; place-items: center; }
+.zoom .lt .real { background: var(--L-taskbar); } .zoom .dt .real { background: var(--D-taskbar); }
+.zoom .real .g { font-size: 16px; } .zoom .real svg { width: 16px; height: 16px; }
+
+/* ─── значки кнопок ────────────────────────────────────────────────────── */
+.stage.icons-stage { min-height: 300px; padding: var(--space-6) var(--space-3) var(--space-5); }
+.dgroup { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-3); padding-top: 22px; }
+.dgroup + .dgroup { margin-top: var(--space-5); }
+.dgroup-tag { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: var(--fs-caption); letter-spacing: .02em; color: var(--stage-ink); opacity: .92; }
+.dicon { position: relative; width: 84px; display: grid; justify-items: center; gap: 4px; text-align: center; }
+.dicon-art { position: relative; width: 48px; height: 48px; }
+.dicon-art > svg:not(.scarrow) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tile { position: absolute; inset: 0; border-radius: 9px; display: grid; place-items: center; background: var(--tile, var(--sys-accent)); color: var(--tile-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .20), 0 2px 5px rgba(0, 0, 0, .28); }
+.tile .g { font-size: 25px; }
+.dicon-lbl { font-size: var(--fs-caption); line-height: 1.25; color: var(--desk-label); text-shadow: var(--desk-label-shadow); }
+.scarrow { position: absolute; left: -3px; bottom: -3px; width: 17px; height: 17px; }
+.ton { --tile: var(--tile-on); } .toff { --tile: var(--tile-off); } .tstatus { --tile: var(--tile-status); } .tfix { --tile: var(--tile-fix); }
+.strip { margin-top: var(--space-4); display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-5); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-overlay); background: var(--surface); }
+.strip figure { margin: 0; display: grid; justify-items: center; gap: var(--space-2); }
+.strip .tile { position: relative; width: 96px; height: 96px; border-radius: 18px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .20), 0 3px 8px rgba(0, 0, 0, .22); }
+.strip .tile .g { font-size: 50px; }
+.strip figcaption { font-size: var(--fs-caption); color: var(--muted); text-align: center; }
+
+/* ─── решения и сведения ───────────────────────────────────────────────── */
+.decide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+.card { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-overlay); background: var(--surface); }
+.card h3 { font-size: var(--fs-lead); line-height: 1.35; font-weight: 600; }
+.card > p { margin-top: var(--space-2); color: var(--muted); }
+.card .pick { display: inline-block; margin-top: var(--space-3); padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.card .pick.done { background: var(--accent); color: var(--accent-ink); }
+.pair-label .pick { display: inline-block; margin-left: var(--space-2); padding: 1px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: var(--fs-caption); font-weight: 600; vertical-align: 2px; }
+.pair-label .pick.off { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+.facts h3 { font-size: var(--fs-lead); font-weight: 600; }
+.facts li { position: relative; padding: 6px 0 6px 26px; border-top: 1px solid var(--border); color: var(--muted); }
+.facts li .g { position: absolute; left: 0; top: 8px; font-size: 16px; }
+.facts .yes .g { color: var(--fg); } .facts .no .g { color: var(--muted); }
+.facts li b { color: var(--fg); font-weight: 600; }
+.pagefoot { max-width: 1240px; margin: 0 auto; padding: var(--space-5); border-top: 1px solid var(--border); font-size: var(--fs-caption); color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-5); }
+code { font-family: var(--font-mono); font-size: 1em; }
+
+@media (max-width: 920px) {
+  .pair, .notes, .decide, .facts { grid-template-columns: 1fr; }
+  .flyout { right: var(--space-4); }
+  .stage { padding-left: var(--space-2); padding-right: var(--space-2); }
+}
+@media (max-width: 480px) {
+  main { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .topbar-in { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .states { margin: 0; width: 100%; }
+  .states button { flex: 1 1 auto; padding: 0 10px; }
+  .win { width: 100%; }
+  .toast { right: var(--space-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast.is-in { animation: toast-fade var(--dur-enter) ease both; }
+  @keyframes toast-fade { from { opacity: 0; } to { opacity: 1; } }
+  .exp-h .chev { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <span class="brand"><span class="g" aria-hidden="true">&#xE705;</span>VPN · макет</span>
+    <div class="states" role="group" aria-label="Состояние схемы — показывается сразу во всех макетах">
+      <button type="button" data-state="on" aria-pressed="true">Включено</button>
+      <button type="button" data-state="off" aria-pressed="false">Выключено</button>
+      <button type="button" data-state="offfix" aria-pressed="false">Схема выключена</button>
+      <button type="button" data-state="warn" aria-pressed="false">Замечание</button>
+      <button type="button" data-state="alarm" aria-pressed="false">Авария</button>
+      <button type="button" data-state="busy" aria-pressed="false">Включение…</button>
+    </div>
+    <span class="topbar-note">Это только рисунок: схема не трогается</span>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <h1>VPN как в Windows 11: макет</h1>
+    <p>Окно, уведомления, значок в трее и значки кнопок — в светлой и тёмной теме. Состояние переключается в шапке и меняется сразу во всех макетах. Цвета системные: акцент взят из палитры этой машины, остальные тона — из исходников WinUI.</p>
+    <nav class="jump" aria-label="Разделы макета">
+      <a href="#win">01 Окно</a><a href="#toast">02 Уведомления</a><a href="#tray">03 Значок в трее</a><a href="#icons">04 Значки кнопок</a><a href="#decide">05 Решения</a>
+    </nav>
+  </div>
+
+  <section class="blk" id="win" data-od-id="window">
+    <span class="blk-num">01 · этап 4</span>
+    <h2>Окно</h2>
+    <p class="blk-lead">Одно окно вместо четырёх консолей. Само ничего не включает: показывает состояние и запускает те же кнопки, что и сейчас. Кнопки в макете нажимаются — так видно ожидание, результат и вопрос перед аварийным выключением.</p>
+    <div class="blk-tools">
+      <div class="seg" role="group" aria-label="Фон окна">
+        <button type="button" data-mica="off" aria-pressed="true">Сплошной, как у системы</button>
+        <button type="button" data-mica="on" aria-pressed="false">С Mica</button>
+      </div>
+      <span class="tool-note">Mica — последний шаг этапа 4; здесь она приближена средствами браузера.</span>
+    </div>
+    <div class="pair win-pair">
+      <div class="stage win-stage t-light">
+        <span class="stage-tag">Светлая тема</span>
+        <div class="win" data-win data-idx="1">
+          <div class="win-tb">
+            <span class="win-appicon"><span class="g" aria-hidden="true">&#xE705;</span></span>
+            <span class="win-title">VPN</span>
+            <div class="win-caps" aria-hidden="true"><span class="win-cap g">&#xE921;</span><span class="win-cap g">&#xE8BB;</span></div>
+          </div>
+          <div class="win-b">
+            <div class="hero">
+              <span class="hero-icon g" aria-hidden="true">&#xE705;</span>
+              <div class="hero-main">
+                <div class="hero-l1"><span class="hero-name">VPN</span><span class="hero-state"></span></div>
+                <div class="hero-sub"></div>
+                <div class="progress" hidden><span></span></div>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn-accent" data-act="on"><span class="g" aria-hidden="true">&#xE7E8;</span>Включить</button>
+              <button type="button" class="btn" data-act="off"><span class="g" aria-hidden="true">&#xEE95;</span>Выключить</button>
+              <button type="button" class="btn btn-danger" data-act="fix"><span class="g" aria-hidden="true">&#xE7BA;</span>Аварийно</button>
+            </div>
+            <p class="win-cap-note">Кнопки запускают те же VPN-ON, VPN-OFF и VPN-FIX, что и на рабочем столе.</p>
+            <div class="note"></div>
+            <div class="exp">
+              <button type="button" class="exp-h" aria-expanded="false" aria-controls="exp-b-1"><span class="chev g" aria-hidden="true">&#xE70D;</span>Состояние схемы</button>
+              <div class="exp-b" id="exp-b-1">
+                <div class="rows"></div>
+                <div class="exp-foot">
+                  <button type="button" class="link">Полный отчёт<span class="g" aria-hidden="true">&#xE974;</span></button>
+                  <span class="link-hint" hidden>В настоящем окне здесь откроется консоль VPN-STATUS.</span>
+                </div>
+              </div>
+            </div>
+            <div class="smoke" hidden>
+              <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t-1" aria-describedby="dlg-p-1">
+                <h3 id="dlg-t-1">Выключить всю схему VPN (задачи, TUN)?</h3>
+                <p id="dlg-p-1">Рабочие домены останутся закрытыми. Включить обратно можно кнопкой VPN-ON.</p>
+                <div class="dlg-btns">
+                  <button type="button" class="btn" data-dlg="no">Нет</button>
+                  <button type="button" class="btn btn-accent" data-dlg="yes">Да, выключить</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="stage win-stage t-dark">
+        <span class="stage-tag">Тёмная тема</span>
+        <div class="win" data-win data-idx="2">
+          <div class="win-tb">
+            <span class="win-appicon"><span class="g" aria-hidden="true">&#xE705;</span></span>
+            <span class="win-title">VPN</span>
+            <div class="win-caps" aria-hidden="true"><span class="win-cap g">&#xE921;</span><span class="win-cap g">&#xE8BB;</span></div>
+          </div>
+          <div class="win-b">
+            <div class="hero">
+              <span class="hero-icon g" aria-hidden="true">&#xE705;</span>
+              <div class="hero-main">
+                <div class="hero-l1"><span class="hero-name">VPN</span><span class="hero-state"></span></div>
+                <div class="hero-sub"></div>
+                <div class="progress" hidden><span></span></div>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn-accent" data-act="on"><span class="g" aria-hidden="true">&#xE7E8;</span>Включить</button>
+              <button type="button" class="btn" data-act="off"><span class="g" aria-hidden="true">&#xEE95;</span>Выключить</button>
+              <button type="button" class="btn btn-danger" data-act="fix"><span class="g" aria-hidden="true">&#xE7BA;</span>Аварийно</button>
+            </div>
+            <p class="win-cap-note">Кнопки запускают те же VPN-ON, VPN-OFF и VPN-FIX, что и на рабочем столе.</p>
+            <div class="note"></div>
+            <div class="exp">
+              <button type="button" class="exp-h" aria-expanded="false" aria-controls="exp-b-2"><span class="chev g" aria-hidden="true">&#xE70D;</span>Состояние схемы</button>
+              <div class="exp-b" id="exp-b-2">
+                <div class="rows"></div>
+                <div class="exp-foot">
+                  <button type="button" class="link">Полный отчёт<span class="g" aria-hidden="true">&#xE974;</span></button>
+                  <span class="link-hint" hidden>В настоящем окне здесь откроется консоль VPN-STATUS.</span>
+                </div>
+              </div>
+            </div>
+            <div class="smoke" hidden>
+              <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t-2" aria-describedby="dlg-p-2">
+                <h3 id="dlg-t-2">Выключить всю схему VPN (задачи, TUN)?</h3>
+                <p id="dlg-p-2">Рабочие домены останутся закрытыми. Включить обратно можно кнопкой VPN-ON.</p>
+                <div class="dlg-btns">
+                  <button type="button" class="btn" data-dlg="no">Нет</button>
+                  <button type="button" class="btn btn-accent" data-dlg="yes">Да, выключить</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ul class="notes">
+      <li>Плитка «VPN»: заливка акцентным цветом — сессия поднята. Точка — здоровье: зелёная «в норме», жёлтая «замечание», красная «авария».</li>
+      <li>Кнопка гаснет, когда действие не имеет смысла: при поднятой сессии «Включить» не нажимается — случайный второй клик не гасит сессию.</li>
+      <li>«Что делать» — строки из <code>Get-VpnAdvice</code>, те же, что в VPN-STATUS и у трея. Спокойное состояние — одна строка; замечание и авария — цветная плашка, как в «Параметрах».</li>
+      <li>«Состояние схемы» раскрывается в те же строки, что показывает VPN-STATUS. «Аварийно» — это кнопка VPN-FIX: сначала вопрос, как в меню значка.</li>
+      <li>Запрос UAC перед включением и аварийным выключением рисует сам Windows — в макете его нет.</li>
+      <li>Строки состояния, время сессии и адреса — демонстрационные; в настоящем окне их дают <code>Get-VpnState</code> и <code>Get-VpnHealth</code>.</li>
+    </ul>
+  </section>
+
+  <section class="blk" id="toast" data-od-id="toast">
+    <span class="blk-num">02 · этап 3</span>
+    <h2>Уведомления</h2>
+    <p class="blk-lead">Появляются, когда состояние меняется: включилось, выключилось, замечание, авария. Заголовок и текст — те же, что даёт трей сегодня. Выбран вариант Б — он и пойдёт в код этапа 3; вариант А остался для сравнения. Крестик закрывает уведомление, как в Windows.</p>
+    <div class="blk-tools">
+      <button type="button" class="ghost" data-showtoasts><span class="g" aria-hidden="true">&#xE72A;</span>Показать уведомления снова</button>
+      <span class="tool-note">Закрытые уведомления возвращаются и при смене состояния в шапке.</span>
+    </div>
+    <p class="pair-label" data-variant="toast-balloon">Вариант А — нынешняя всплывашка трея<span class="pick off">не выбран</span><small>Ничего не ставить. Отправитель и значок — у процесса, а не у схемы; это предположение, глазами не проверено.</small></p>
+    <div class="pair">
+      <div class="stage toast-stage t-light"><span class="stage-tag">Светлая тема</span><div class="toast" data-toast="a" role="status"></div><div class="taskbar" data-taskbar aria-hidden="true"></div></div>
+      <div class="stage toast-stage t-dark"><span class="stage-tag">Тёмная тема</span><div class="toast" data-toast="a" role="status"></div><div class="taskbar" data-taskbar aria-hidden="true"></div></div>
+    </div>
+    <p class="pair-label" data-variant="toast-native">Вариант Б — родное уведомление Windows 11<span class="pick">выбран 12.12</span><small>Своё имя «VPN» и свой значок. Сделано 12.12: отправитель — одна запись в реестре, её ставит <code>install-buttons.ps1</code>; в меню «Пуск» ничего нет. При «Не беспокоить» уведомление лежит в центре уведомлений.</small></p>
+    <div class="pair">
+      <div class="stage toast-stage t-light"><span class="stage-tag">Светлая тема</span><div class="toast" data-toast="b" role="status"></div><div class="taskbar" data-taskbar aria-hidden="true"></div></div>
+      <div class="stage toast-stage t-dark"><span class="stage-tag">Тёмная тема</span><div class="toast" data-toast="b" role="status"></div><div class="taskbar" data-taskbar aria-hidden="true"></div></div>
+    </div>
+    <div class="callout">
+      <strong>На этой машине сейчас включено «Не беспокоить» — колокольчик со значком «z» в трее.</strong>
+      <p>Тестовая всплывашка из PowerShell на экране не появилась и в истории уведомлений записи не оставила. Пока режим включён, баннер не покажет ни один из вариантов. Что попадает в центр уведомлений в варианте Б — проверяется на этапе 3. Значит, окно не может полагаться только на уведомление: результат виден в нём самом.</p>
+    </div>
+  </section>
+
+  <section class="blk" id="tray" data-od-id="tray">
+    <span class="blk-num">03 · этап 3</span>
+    <h2>Значок в трее</h2>
+    <p class="blk-lead">Живёт в скрытых значках за шевроном. Рисунок — глиф «VPN» из системного шрифта значков Windows, состояние показывает цвет — как сейчас. Сверху — открытая область значков в настоящем размере (снято с экрана этой машины) и подсказка; ниже — сравнение с нынешним значком.</p>
+    <div class="pair">
+      <div class="stage tray-stage t-light">
+        <span class="stage-tag">Светлая панель задач</span>
+        <div class="flyout" aria-hidden="true"></div>
+        <div class="tip" data-traytip></div>
+        <div class="taskbar" data-taskbar aria-hidden="true"></div>
+      </div>
+      <div class="stage tray-stage t-dark">
+        <span class="stage-tag">Тёмная панель задач</span>
+        <div class="flyout" aria-hidden="true"></div>
+        <div class="tip" data-traytip></div>
+        <div class="taskbar" data-taskbar aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="scrollx">
+      <div class="zoom" data-zoom role="group" aria-label="Сравнение значка: было и станет, для четырёх состояний и двух тем панели задач"></div>
+    </div>
+    <ul class="notes">
+      <li>Значок «включено» — акцент системы (решено 12.12): так Windows помечает активные плитки. Зелёный и чёрно-белый варианты оставлены в сравнении рядом.</li>
+      <li>Чисто чёрно-белый вариант из плана на 16 px не различает «включено» и «выключено» — обе клетки читаются одинаково.</li>
+      <li>В настоящем трее значок рисует GDI+, а не браузер. Сделано 12.12: значок рисуется в 20 px и в настоящем трее при 125 % стоит без растяжения.</li>
+    </ul>
+  </section>
+
+  <section class="blk" id="icons" data-od-id="icons">
+    <span class="blk-num">04 · этап 3</span>
+    <h2>Значки кнопок</h2>
+    <p class="blk-lead">Ярлыки на рабочем столе. Форма — как у значков приложений Windows 11, рисунки — те же глифы, что в окне. Цвета кнопок прежние, чтобы не переучиваться; пятый значок — у нового окна. Внутри каждого файла те же девять размеров, что сейчас: от 16 до 256 px.</p>
+    <div class="pair">
+      <div class="stage icons-stage t-light" data-deskicons><span class="stage-tag">Светлая тема</span></div>
+      <div class="stage icons-stage t-dark" data-deskicons><span class="stage-tag">Тёмная тема</span></div>
+    </div>
+    <div class="strip" data-strip aria-label="Новый набор крупнее"></div>
+    <ul class="notes">
+      <li>Значок окна красится акцентом системы; сменишь акцент — <code>install-buttons.ps1</code> перерисует значки заново.</li>
+      <li>Стрелка в углу — пометка ярлыка, её ставит Windows. Значки на светлом и тёмном «рабочем столе» одинаковые: файл один.</li>
+    </ul>
+  </section>
+
+  <section class="blk" id="decide" data-od-id="decide">
+    <span class="blk-num">05</span>
+    <h2>Что решить и что уже проверено</h2>
+    <p class="blk-lead">Уведомления и цвет трея решены 12.12, этап 3 — значки и уведомления — сделан тем же днём. Дальше — «го» на этап 4, окно. Всё, что не нравится, правится здесь, в рисунке, раньше кода.</p>
+    <div class="decide">
+      <article class="card">
+        <h3>1. Тема</h3>
+        <p>Окно следует системе: тёмная или светлая, акцент — твой, как у «Параметров». Отдельной собственной темы не делаем.</p>
+        <span class="pick">Предлагаю: следовать системе</span>
+      </article>
+      <article class="card">
+        <h3>2. Уведомления: А или Б</h3>
+        <p>А ничего не требует, но подписывается процессом и при «Не беспокоить» исчезает бесследно. Б — своё имя «VPN» и значок; при «Не беспокоить» остаётся в центре уведомлений (проверено 12.12).</p>
+        <span class="pick done">Решено 12.12: Б</span>
+      </article>
+      <article class="card">
+        <h3>3. Цвет «включено» в трее</h3>
+        <p>Акцент системы — как активные плитки быстрых настроек. Или зелёный, как сейчас. Оба показаны в сравнении выше.</p>
+        <span class="pick done">Решено 12.12: акцент системы</span>
+      </article>
+      <article class="card">
+        <h3>4. Правки по вкусу</h3>
+        <p>Слова, порядок строк, размеры, названия кнопок — всё меняется в этом макете до того, как появится код этапов 3–4.</p>
+        <span class="pick">Жду: замечания или «го»</span>
+      </article>
+    </div>
+    <div class="facts">
+      <div>
+        <h3>Проверено на этой машине</h3>
+        <ul>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Шрифты.</b> Браузер и WPF в Windows PowerShell 5.1 понимают «Segoe UI Variable Text / Display / Small». Имя «Segoe UI Variable» целиком не понимает ни тот, ни другой — молча подставляется Segoe UI.</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Глифы.</b> Segoe Fluent Icons 1.56: все выбранные коды есть в шрифте; на 16 и 20 px читаются в отрисовке WPF и GDI+.</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Акцент.</b> Оттенки взяты у самой системы (<code>UISettings.GetColorValue</code>), а не из реестра: акцент <code>#A94DC1</code>, для тёмной темы <code>#DB9EE5</code>, для светлой <code>#8E3AA7</code>. В первой версии макета они были на шаг темнее — исправлено.</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Область скрытых значков.</b> 5 колонок по 40 dp, значок 16 dp, зазор над панелью 5 dp — снято с экрана при масштабе 125 %.</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>«Не беспокоить» включено.</b> Тестовая всплывашка на экране не показалась; родное уведомление при этом в центре уведомлений остаётся (12.12).</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Значок трея в GDI+.</b> Щит «VPN» в настоящих оттенках отрисован в реальный размер, 20 px: читается во всех четырёх состояниях на светлой и тёмной панели.</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Ложная тревога трея есть.</b> В <code>tray.log</code> при включении 12.12 в 14:22: <code>kind -&gt; warn</code> («Hosts ещё блокирует домены…»), через 6 секунд — <code>kind -&gt; on</code>.</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Родное уведомление принимается.</b> Отправитель «VPN» — одна запись в реестре, без записи в меню «Пуск»; новое уведомление заменяет прежнее. Как оно выглядит на экране — образец лежит в центре уведомлений.</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Значок трея в настоящем трее.</b> PowerShell не видит масштаб 125 %, поэтому размер значка замеряется отдельно: значок рисуется в 20 px и стоит без растяжения.</span></li>
+          <li class="yes"><span class="g" aria-hidden="true">&#xE73E;</span><span><b>Ложная тревога убрана.</b> Значок меняется сразу, уведомление — когда состояние продержится три опроса подряд (около 6 с): жёлтая фаза в журнале держалась ровно два.</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Ещё проверить — этап 4</h3>
+        <ul>
+                    <li class="no"><span class="g" aria-hidden="true">&#xE9CE;</span><span><b>Mica из WPF</b> без чёрной вспышки при открытии и запуск окна без мигания консоли.</span></li>
+          <li class="no"><span class="g" aria-hidden="true">&#xE9CE;</span><span><b>Результат скрипта с правами администратора:</b> код выхода или файл — как его узнаёт окно.</span></li>
+                            </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="pagefoot">
+  <span>Макет этапа 2 к плану <code>docs/06-plan-dorabotok.md</code> · 12.12.2026</span>
+  <span>Цвета WinUI — из исходников microsoft-ui-xaml; глифы — Segoe Fluent Icons</span>
+</footer>
+<script>
+(function () {
+  'use strict';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* Коды глифов Segoe Fluent Icons (проверены в шрифте этой машины). */
+  var GL = { vpn: 0xE705, power: 0xE7E8, stop: 0xEE95, info: 0xE946, warn: 0xE7BA, chevDown: 0xE70D, chevUp: 0xE70E, chevRight: 0xE974,
+    close: 0xE8BB, check: 0xE73E, shieldOk: 0xF760, wifi: 0xE701, ethernet: 0xE839, battery: 0xE83F, volume: 0xE767, bell: 0xE7E7,
+    unknown: 0xE9CE, forward: 0xE72A, ibCircle: 0xF136, ibInfo: 0xF13F, ibBad: 0xF13D, ibWarn: 0xF13C };
+  function g(name, cls) {
+    return '<span class="g' + (cls ? ' ' + cls : '') + '" aria-hidden="true">&#x' + GL[name].toString(16) + ';</span>';
+  }
+
+  /* Нынешние значки — кружки, как их рисуют New-IconBitmap и New-TrayIcon (система 32×32). */
+  function svgOld(kind) {
+    var ink = 'style="fill:var(--tile-ink)"';
+    var power = '<g fill="none" stroke-width="3.4" stroke-linecap="round" style="stroke:var(--tile-ink)"><path d="M19.75 10A7.5 7.5 0 1 1 12.25 10"/><path d="M16 4.5V15"/></g>';
+    var bang = '<g ' + ink + '><rect x="14.3" y="7.5" width="3.4" height="11.5" rx="1.7"/><circle cx="16" cy="24.5" r="1.7"/></g>';
+    var bangSmall = '<g ' + ink + '><rect x="14.6" y="12" width="2.8" height="9" rx="1.4"/><circle cx="16" cy="24" r="1.4"/></g>';
+    var letterI = '<g ' + ink + '><rect x="14.4" y="10" width="3.2" height="12" rx="1.2"/><circle cx="16" cy="6.6" r="1.9"/></g>';
+    var cross = '<g fill="none" stroke-width="3.4" stroke-linecap="round" style="stroke:var(--tile-ink)"><path d="M9.5 9.5 22.5 22.5"/><path d="M22.5 9.5 9.5 22.5"/></g>';
+    var circle = function (token) { return '<circle cx="16" cy="16" r="15" style="fill:var(' + token + ')"/>'; };
+    var map = {
+      'tr-on': circle('--tray-green') + power, 'tr-off': circle('--tray-gray') + power,
+      'tr-warn': circle('--tray-warn') + bang, 'tr-bad': circle('--tray-alarm') + cross,
+      'on': circle('--tile-on') + power,
+      'off': circle('--tile-off') + '<rect x="10" y="10" width="12" height="12" ' + ink + '/>',
+      'status': circle('--tile-status') + letterI,
+      'fix': '<path d="M16 2.5 30.5 29.5H1.5Z" style="fill:var(--tile-fix)"/>' + bangSmall
+    };
+    return '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">' + map[kind] + '</svg>';
+  }
+
+  /* Состояния. Тексты «что делать» и уведомлений — строки Get-VpnAdvice и Get-TrayBalloon;
+     цифры и адреса в строках состояния — демонстрационные. */
+  function R(k, v, kind) { return { k: k, v: v, kind: kind || 'info' }; }
+  var ROWS_OFF = [R('TUN-сессия', 'выключена'), R('v2rayN (socks 10808)', 'жив', 'ok'), R('PAC-сервер', 'работает', 'ok'),
+    R('Сторож (kill switch)', 'работает', 'ok'), R('Рабочие домены', 'закрыты в hosts (49 строк, fail-closed)', 'ok'),
+    R('Рабочий VPN', 'отключён'), R('IPv6', 'нет (норма)', 'ok'), R('DNS-резолвер', 'системный (Ethernet)')];
+  var ROWS_ON = [R('TUN-сессия', 'поднята (17 ч 14 мин)', 'ok'), R('v2rayN (socks 10808)', 'жив', 'ok'), R('Канал до VPS', 'жив, выход 109.120.135.29', 'ok'),
+    R('PAC-сервер', 'работает', 'ok'), R('Сторож (kill switch)', 'работает', 'ok'), R('Рабочие домены', 'через VPN (сессия поднята)', 'ok'),
+    R('Рабочий VPN', 'отключён'), R('IPv6', 'нет (норма)', 'ok'), R('DNS-резолвер', 'системный (Ethernet)')];
+  var S = {
+    on: { hero: true, dot: 'ok', label: 'Включён', sub: 'Сессия 17 ч 14 мин · выход 109.120.135.29', tray: 'on', rows: ROWS_ON,
+      btn: { on: false, off: true, fix: true },
+      note: { kind: 'quiet', text: 'Всё в норме, ничего делать не нужно. Выключить: кнопка VPN-OFF.' },
+      toast: { title: 'VPN включён', body: 'Сессия поднята, всё в норме. Рабочие домены и Codex — через VPN, всё остальное — напрямую. Выключить: VPN-OFF или меню значка.' } },
+    off: { hero: false, dot: 'none', label: 'Выключен', sub: 'Рабочие домены закрыты в hosts', tray: 'off', rows: ROWS_OFF,
+      btn: { on: true, off: false, fix: true },
+      note: { kind: 'quiet', text: 'Всё в норме, ничего делать не нужно. Включить: кнопка VPN-ON.' },
+      toast: { title: 'VPN выключен', body: 'Рабочие домены закрыты в hosts: без VPN они не откроются. Включить: VPN-ON.' } },
+    offfix: { hero: false, dot: 'none', label: 'Выключен', sub: 'Схема выключена кнопкой VPN-FIX', tray: 'off', btn: { on: true, off: false, fix: false },
+      rows: ROWS_OFF.map(function (r) {
+        if (r.k === 'PAC-сервер' || r.k === 'Сторож (kill switch)') return R(r.k, 'не работает (Disabled)', 'bad'); return r; }),
+      note: { kind: 'ib', sev: 'info', title: 'Схема выключена', msg: ['Схема выключена кнопкой VPN-FIX → включить обратно: VPN-ON.'] },
+      toast: { title: 'VPN выключен', body: 'Схема выключена кнопкой VPN-FIX → включить обратно: VPN-ON.' } },
+    warn: { hero: true, dot: 'warn', label: 'Есть замечание', sub: 'Сессия 3 мин · выход не проверен', tray: 'warn',
+      btn: { on: false, off: true, fix: true },
+      rows: [R('TUN-сессия', 'поднята (3 мин)', 'ok'), R('v2rayN (socks 10808)', 'мёртв', 'bad'), R('Канал до VPS', 'не работает', 'bad'),
+        R('PAC-сервер', 'работает', 'ok'), R('Сторож (kill switch)', 'работает', 'ok'), R('Рабочие домены', 'через VPN (сессия поднята)', 'ok'),
+        R('Рабочий VPN', 'отключён'), R('IPv6', 'нет (норма)', 'ok')],
+      note: { kind: 'ib', sev: 'warn', title: 'Есть замечание',
+        why: ['v2rayN не отвечает — сторож погасит сессию через ~30 с'],
+        msg: ['v2rayN не отвечает → подожди: сторож погасит сессию через ~30 с. Если интернет встал — нажми VPN-FIX.'] },
+      toast: { title: 'VPN: есть замечание', body: 'v2rayN не отвечает → подожди: сторож погасит сессию через ~30 с. Если интернет встал — нажми VPN-FIX.' } },
+    alarm: { hero: true, dot: 'bad', label: 'Авария', sub: 'Сессия 2 ч 5 мин · выход 109.120.135.29', tray: 'bad',
+      btn: { on: false, off: true, fix: true },
+      rows: [R('TUN-сессия', 'поднята (2 ч 5 мин)', 'ok'), R('v2rayN (socks 10808)', 'жив', 'ok'), R('Канал до VPS', 'жив, выход 109.120.135.29', 'ok'),
+        R('PAC-сервер', 'работает', 'ok'), R('Сторож (kill switch)', 'не работает (Ready)', 'bad'), R('Рабочие домены', 'через VPN (сессия поднята)', 'ok'),
+        R('Рабочий VPN', 'отключён'), R('IPv6', 'нет (норма)', 'ok')],
+      note: { kind: 'ib', sev: 'bad', title: 'Авария',
+        why: ['сторож не работает при поднятом TUN — kill switch без надзора'],
+        msg: ['При поднятом TUN не работает сторож → нажми VPN-OFF, затем VPN-ON; не помогло — нажми VPN-FIX.'] },
+      toast: { title: 'VPN: АВАРИЯ', body: 'При поднятом TUN не работает сторож → нажми VPN-OFF, затем VPN-ON; не помогло — нажми VPN-FIX.' } },
+    busy: { busy: true, tray: 'off', btn: { on: false, off: false, fix: false }, rows: ROWS_OFF,
+      step: { text: 'Жду адаптер singbox_tun — 12 из 30 с', pct: 40 } }
+  };
+
+  /* Подсказка значка — то же правило, что в Get-TrayTip: первая причина важнее состояния, до 62 знаков. */
+  function trayTip(key) {
+    var s = S[key];
+    var tip = 'VPN выключен, рабочие домены закрыты';
+    if (s.hero) tip = 'VPN: сессия поднята (' + (key === 'on' ? '17 ч 14 мин' : key === 'alarm' ? '2 ч 5 мин' : '3 мин') + ')';
+    else if (key === 'offfix') tip = 'VPN: схема выключена (VPN-FIX). Включить - VPN-ON';
+    if (s.note && s.note.why) tip = (s.dot === 'bad' ? 'АВАРИЯ: ' : 'ВНИМАНИЕ: ') + s.note.why[0];
+    return tip.length > 62 ? tip.slice(0, 59) + '...' : tip;
+  }
+
+  function renderWin(w, key) {
+    var s = S[key], d = s.note;
+    var hero = w.querySelector('.hero'), st = w.querySelector('.hero-state'), sub = w.querySelector('.hero-sub'), pr = w.querySelector('.progress');
+    hero.classList.toggle('is-on', !!s.hero);
+    if (s.busy) {
+      st.innerHTML = '<span class="dot none"></span>Включение…'; sub.textContent = s.step.text;
+      pr.hidden = false; pr.firstElementChild.style.transform = 'scaleX(' + (s.step.pct / 100) + ')';
+    } else {
+      st.innerHTML = '<span class="dot ' + s.dot + '"></span>' + s.label; sub.textContent = s.sub; pr.hidden = true;
+    }
+    w.querySelectorAll('[data-act]').forEach(function (b) { b.disabled = !s.btn[b.getAttribute('data-act')]; });
+    var n = w.querySelector('.note');
+    if (!d) n.innerHTML = '';
+    else if (d.kind === 'quiet') n.innerHTML = '<div class="quiet">' + g('check') + '<span>' + d.text + '</span></div>';
+    else {
+      var ic = d.sev === 'warn' ? 'ibWarn' : d.sev === 'bad' ? 'ibBad' : 'ibInfo';
+      n.innerHTML = '<div class="ib ib-' + d.sev + '"><span class="ib-ic">' + g('ibCircle', 'bg') + g(ic, 'fg') + '</span><div class="ib-main"><div class="ib-title">' + d.title + '</div>' +
+        '<ul class="ib-msg">' + (d.why || []).map(function (t) { return '<li class="why">' + t + '</li>'; }).join('') +
+        d.msg.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></div></div>';
+    }
+    w.querySelector('.rows').innerHTML = s.rows.map(function (r) {
+      return '<div class="srow"><span class="srow-k">' + r.k + '</span><span class="srow-v ' + r.kind + '">' + (r.kind === 'info' ? '' : '<span class="dot"></span>') + r.v + '</span></div>';
+    }).join('');
+  }
+
+  function renderToast(t, key, animate) {
+    var s = S[key], a = t.getAttribute('data-toast') === 'a', tt = s.toast || { title: '', body: '' };
+    var ps = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><rect width="20" height="20" rx="4" style="fill:var(--ps-blue)"/><path d="M4.6 5.4v9.2l7.6-4.6Zm9 9.2h2.2V16h-2.2z" style="fill:var(--tile-ink)"/></svg>';
+    t.innerHTML = '<div class="toast-top">' + (a ? '<span class="toast-appicon">' + ps + '</span>' : '<span class="toast-appicon tile-sm">' + g('vpn') + '</span>') +
+      '<span class="toast-app">' + (a ? 'Windows PowerShell' : 'VPN') + '</span><button type="button" class="toast-x g" aria-label="Закрыть уведомление">&#xE8BB;</button></div>' +
+      '<div class="toast-title">' + tt.title + '</div><div class="toast-body">' + tt.body + '</div>';
+    t.hidden = !!s.busy;
+    if (animate && !reduce) { t.classList.remove('is-in'); void t.offsetWidth; t.classList.add('is-in'); }
+  }
+
+  function renderTray(stage, key) {
+    stage.querySelector('[data-trayicon]').className = 'g tr-glyph s-' + S[key].tray;
+    stage.querySelector('[data-traytip]').textContent = trayTip(key);
+  }
+
+  var current = 'on', timer = 0;
+  function setPressed(key) {
+    document.querySelectorAll('[data-state]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-state') === key)); });
+  }
+  function renderBusy() { document.querySelectorAll('[data-win]').forEach(function (w) { renderWin(w, 'busy'); }); }
+  function show(key, animate) {
+    current = key; setPressed(key);
+    document.querySelectorAll('[data-win]').forEach(function (w) { renderWin(w, key); });
+    document.querySelectorAll('[data-toast]').forEach(function (t) { renderToast(t, key, animate); });
+    document.querySelectorAll('.tray-stage').forEach(function (st) { renderTray(st, key); });
+  }
+  function stopDemo() { clearInterval(timer); clearTimeout(timer); timer = 0; }
+
+  /* Демонстрация включения: те же три шага, что печатает vpn-on.ps1, время ускорено. */
+  function playOn() {
+    stopDemo();
+    if (reduce) { show('on', true); return; }
+    var busy = S.busy, T1 = 700, T2 = 3700, T3 = 5100, t0 = Date.now();
+    busy.note = null; busy.step = { text: 'Запускаю v2rayN и жду socks 127.0.0.1:10808…', pct: 12 };
+    current = 'busy'; setPressed('busy'); renderBusy();
+    document.querySelectorAll('[data-toast]').forEach(function (t) { t.hidden = true; });
+    timer = setInterval(function () {
+      var e = Date.now() - t0;
+      if (e < T1) return;
+      if (e < T2) { var sec = Math.min(9, Math.floor((e - T1) / (T2 - T1) * 10)); busy.step = { text: 'Жду адаптер singbox_tun — ' + sec + ' из 30 с', pct: Math.round(sec / 30 * 100) }; }
+      else if (e < T3) { busy.step = { text: 'Проверяю канал до VPS (ipinfo через socks)…', pct: 55 }; }
+      else { show('on', true); return; }
+      renderBusy();
+    }, 120);
+  }
+  function playOff() {
+    stopDemo();
+    if (reduce) { show('off', true); return; }
+    var busy = S.busy; busy.note = null; busy.step = { text: 'Останавливаю задачу ai-vps-tun и жду адаптер…', pct: 60 };
+    current = 'busy'; setPressed('busy'); renderBusy();
+    document.querySelectorAll('[data-toast]').forEach(function (t) { t.hidden = true; });
+    timer = setTimeout(function () { show('off', true); }, 1100);
+  }
+
+  /* Вопрос перед аварийным выключением — модальный внутри своего окна. */
+  function dialogOf(w) { return w.querySelector('.smoke'); }
+  function closeDlg(w) {
+    var sm = dialogOf(w); if (sm.hidden || !sm._close) return; sm._close();
+  }
+  function openDlg(w) {
+    var sm = dialogOf(w);
+    var others = [w.querySelector('.win-tb')].concat([].slice.call(w.querySelector('.win-b').children).filter(function (el) { return el !== sm; }));
+    others.forEach(function (el) { el.setAttribute('inert', ''); });
+    sm._close = function () { sm.hidden = true; others.forEach(function (el) { el.removeAttribute('inert'); }); sm._close = null; w.querySelector('[data-act="fix"]').focus(); };
+    sm.hidden = false; w.querySelector('[data-dlg="no"]').focus();
+  }
+
+  document.querySelectorAll('[data-win]').forEach(function (w) {
+    w.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'); if (!b) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'on' && !b.disabled) playOn();
+      else if (act === 'off' && !b.disabled) playOff();
+      else if (act === 'fix' && !b.disabled) openDlg(w);
+      else if (b.hasAttribute('data-dlg')) {
+        var yes = b.getAttribute('data-dlg') === 'yes';
+        closeDlg(w); if (yes) show('offfix', true);
+      }
+      else if (b.classList.contains('exp-h')) { var open = w.querySelector('.exp').classList.toggle('open'); b.setAttribute('aria-expanded', String(open)); }
+      else if (b.classList.contains('link')) { w.querySelector('.link-hint').hidden = false; }
+    });
+    w.addEventListener('keydown', function (ev) {
+      var sm = dialogOf(w); if (sm.hidden) return;
+      if (ev.key === 'Escape') { ev.preventDefault(); closeDlg(w); return; }
+      if (ev.key !== 'Tab') return;
+      var bs = sm.querySelectorAll('button'), first = bs[0], last = bs[bs.length - 1];
+      if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    });
+  });
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var x = t.closest('.toast-x'); if (x) { x.closest('.toast').hidden = true; return; }
+    if (t.closest('[data-showtoasts]')) { document.querySelectorAll('[data-toast]').forEach(function (el) { renderToast(el, current, true); }); return; }
+    var sb = t.closest('[data-state]');
+    if (sb) {
+      stopDemo();
+      document.querySelectorAll('[data-win]').forEach(closeDlg);
+      show(sb.getAttribute('data-state'), true); return;
+    }
+    var mb = t.closest('[data-mica]');
+    if (mb) {
+      var on = mb.getAttribute('data-mica') === 'on';
+      document.querySelectorAll('[data-mica]').forEach(function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-mica') === 'on') === on)); });
+      document.querySelector('.win-pair').classList.toggle('mica', on);
+    }
+  });
+
+  /* ── статичные части: панель задач, область значков, таблица сравнения, значки кнопок ── */
+  var TB_REST = '<span class="tb-text">РУС</span>' + g('battery', 'tb-item') + g('volume', 'tb-item') +
+    '<span class="tb-text two">15:18<br>12.12.2026</span>' + g('bell', 'tb-item');
+  var TASKBAR = g('chevUp', 'tb-item') + TB_REST;
+  var TASKBAR_OPEN = g('chevDown', 'tb-item exp') + TB_REST;
+  var CELL = function (name) { return '<span class="tr-cell">' + (name ? g(name) : '') + '</span>'; };
+  var FLYOUT = '<span class="tr-cell">' + g('vpn', 'tr-glyph') + '</span>' + CELL('wifi') + CELL('ethernet') + CELL() + CELL() + CELL('volume') + CELL('battery') + CELL() + CELL() + CELL();
+  document.querySelectorAll('[data-taskbar]').forEach(function (el) { el.innerHTML = TASKBAR; });
+  document.querySelectorAll('.tray-stage').forEach(function (st) { st.querySelector('[data-taskbar]').innerHTML = TASKBAR_OPEN; st.querySelector('.flyout').innerHTML = FLYOUT; });
+  document.querySelectorAll('.tray-stage .flyout .tr-glyph').forEach(function (el) { el.setAttribute('data-trayicon', ''); });
+
+  function cell(theme, cls, icon) { return '<div class="' + theme + '"><span class="big ic ' + cls + '">' + icon + '</span></div>'; }
+  function chip(theme, cls, icon) { return '<div class="' + theme + '"><span class="real ic ' + cls + '">' + icon + '</span></div>'; }
+  function rl(a, b) { return '<div class="rl"><b>' + a + '</b>' + b + '</div>'; }
+  document.querySelectorAll('[data-zoom]').forEach(function (z) {
+    var st = [['on', 'Включено'], ['off', 'Выключено'], ['warn', 'Замечание'], ['bad', 'Авария']];
+    var th = [['lt', 'Светлая панель задач'], ['dt', 'Тёмная панель задач']];
+    var html = '<div class="h corner">Состояние</div>' + th.map(function (t) { return '<div class="h span">' + t[1] + '</div>'; }).join('') + '<div class="h corner">Вариант</div>';
+    th.forEach(function () { st.forEach(function (x) { html += '<div class="h">' + x[1] + '</div>'; }); });
+    html += rl('Было', 'кружок, нарисованный кодом');
+    th.forEach(function (t) { st.forEach(function (x) { html += cell(t[0], 'old', svgOld('tr-' + x[0])); }); });
+    html += rl('Станет', '«включено» — акцент системы');
+    th.forEach(function (t) { st.forEach(function (x) { html += cell(t[0], 's-' + x[0], g('vpn')); }); });
+    html += rl('Не выбрано', '«включено» — зелёный, как сейчас');
+    th.forEach(function (t) { st.forEach(function (x) { html += cell(t[0], x[0] === 'on' ? 's-on green' : 's-' + x[0], g('vpn')); }); });
+    html += rl('Не выбрано', 'только чёрное и белое');
+    th.forEach(function (t) { st.forEach(function (x) { html += cell(t[0], x[0] === 'on' ? 's-on mono' : 's-off mono', x[0] === 'on' ? g('shieldOk') : g('vpn')); }); });
+    html += rl('Станет', 'в настоящем размере: 16 px');
+    th.forEach(function (t) { st.forEach(function (x) { html += chip(t[0], 's-' + x[0], g('vpn')); }); });
+    z.innerHTML = html;
+  });
+
+  var ARROW = '<svg class="scarrow" viewBox="0 0 17 17" aria-hidden="true" focusable="false"><rect x=".5" y=".5" width="16" height="16" rx="3.5" style="fill:var(--sc-box);stroke:var(--sc-box-br)"/><path d="M8.5 3.4 13.2 8l-4.7 4.6V9.6H3.8V6.4h4.7z" style="fill:var(--sc-arrow)"/></svg>';
+  var OLD_BTNS = [['on', 'VPN-ON'], ['off', 'VPN-OFF'], ['status', 'VPN-STATUS'], ['fix', 'VPN-FIX']];
+  var NEW_BTNS = [['', 'vpn', 'VPN'], ['ton', 'power', 'VPN-ON'], ['toff', 'stop', 'VPN-OFF'], ['tstatus', 'info', 'VPN-STATUS'], ['tfix', 'warn', 'VPN-FIX']];
+  function dicon(art, label) { return '<div class="dicon"><div class="dicon-art">' + art + ARROW + '</div><span class="dicon-lbl">' + label + '</span></div>'; }
+  document.querySelectorAll('[data-deskicons]').forEach(function (stage) {
+    stage.insertAdjacentHTML('beforeend',
+      '<div class="dgroup"><span class="dgroup-tag">Было</span>' + OLD_BTNS.map(function (x) { return dicon(svgOld(x[0]), x[1]); }).join('') + '</div>' +
+      '<div class="dgroup"><span class="dgroup-tag">Станет</span>' + NEW_BTNS.map(function (x) { return dicon('<span class="tile ' + x[0] + '">' + g(x[1]) + '</span>', x[2]); }).join('') + '</div>');
+  });
+  var strip = document.querySelector('[data-strip]');
+  if (strip) {
+    strip.innerHTML = NEW_BTNS.map(function (x) {
+      return '<figure><div class="tile ' + x[0] + '">' + g(x[1]) + '</div><figcaption>' + x[2] + (x[2] === 'VPN' ? ' — окно' : '') + '</figcaption></figure>';
+    }).join('');
+  }
+
+  show('on', false);
+})();
+</script>
+</body>
+</html>
